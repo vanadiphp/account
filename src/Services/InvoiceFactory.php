@@ -29,9 +29,11 @@ final class InvoiceFactory
         ?Journal $journal = null,
         ?string $date = null,
     ): Move {
+        $isPurchase = in_array($type, [MoveType::InInvoice, MoveType::InRefund], true);
+
         $journal ??= Journal::query()
             ->where('company_id', $company->id)
-            ->where('type', JournalType::Sale)
+            ->where('type', $isPurchase ? JournalType::Purchase : JournalType::Sale)
             ->firstOrFail();
 
         $move = Move::query()->create([
@@ -57,13 +59,15 @@ final class InvoiceFactory
                 'display_type' => DisplayType::Product,
                 'name' => $product->name,
                 'quantity' => $row['quantity'] ?? 1,
-                'price_unit' => $row['price_unit'] ?? $product->list_price,
+                'price_unit' => $row['price_unit'] ?? ($isPurchase ? $product->standard_price : $product->list_price),
                 'discount' => $row['discount'] ?? 0,
                 'sequence' => $sequence,
             ]);
 
             $taxes = $row['taxes'] ?? array_filter([
-                $product->saleTax ?? $company->defaultSaleTax,
+                $isPurchase
+                    ? ($product->purchaseTax ?? $company->defaultPurchaseTax)
+                    : ($product->saleTax ?? $company->defaultSaleTax),
             ]);
             if ($taxes !== []) {
                 $line->taxes()->sync(collect($taxes)->map->id->all());

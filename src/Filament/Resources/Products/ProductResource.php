@@ -48,7 +48,9 @@ class ProductResource extends Resource
                 TextInput::make('list_price')->numeric()->required()->default(0),
                 TextInput::make('standard_price')->numeric()->default(0),
                 Select::make('sale_tax_id')->relationship('saleTax', 'name')->searchable()->preload(),
+                Select::make('purchase_tax_id')->relationship('purchaseTax', 'name')->searchable()->preload(),
                 Select::make('income_account_id')->relationship('incomeAccount', 'name')->searchable()->preload(),
+                Select::make('expense_account_id')->relationship('expenseAccount', 'name')->searchable()->preload(),
                 Toggle::make('active')->default(true),
             ])->columns(2),
             Section::make('Kenya / eTIMS item')

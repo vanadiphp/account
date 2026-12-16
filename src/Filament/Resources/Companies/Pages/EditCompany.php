@@ -37,7 +37,29 @@ class EditCompany extends EditRecord
                     $record->refresh();
                     Notification::make()->title('Chart installed')->success()->send();
                 }),
+            Action::make('initEtimsDevice')
+                ->label('Init eTIMS device')
+                ->icon('heroicon-o-cpu-chip')
+                ->visible(fn (): bool => class_exists(\Vanadi\Etims\Services\DeviceInitService::class))
+                ->form([
+                    \Filament\Forms\Components\TextInput::make('device_serial')
+                        ->label('Device serial (dvcSrlNo)')
+                        ->required()
+                        ->default(fn (Company $record): ?string => $record->etims_device_serial),
+                ])
+                ->action(function (array $data, Company $record): void {
+                    $result = app(\Vanadi\Etims\Services\DeviceInitService::class)
+                        ->initialize($record, $data['device_serial']);
+                    $record->refresh();
+                    $this->refreshFormData(['etims_cmc_key', 'etims_sdc_id', 'etims_device_serial']);
+                    if ($result->successful) {
+                        Notification::make()->title('eTIMS device initialised')->success()->send();
+                    } else {
+                        Notification::make()->title('Init failed')->body($result->error)->danger()->send();
+                    }
+                }),
             DeleteAction::make(),
         ];
     }
 }
+

@@ -7,7 +7,7 @@ Vanadi accounting core for Laravel / Filament — Odoo-style **journals, taxes, 
 
 ## Status
 
-Phase A domain + Filament resources (Company, Partner, Product, Move with post / pay / optional eTIMS fiscalize).
+Phase A+B domain + Filament resources (Company, Partner, Product, Move, Journal). Customer invoices, vendor bills, payments against AR/AP residual, optional eTIMS fiscalize.
 
 ## Install
 

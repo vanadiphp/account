@@ -51,11 +51,14 @@ final class PostMoveService
 
     private function prepareInvoiceAccounting(Move $move): void
     {
-        // Drop previous accounting/tax lines; keep product lines.
         $move->lines()
             ->where(function ($q): void {
                 $q->whereNull('display_type')
-                    ->orWhereNotIn('display_type', [DisplayType::Product->value, DisplayType::LineSection->value, DisplayType::LineNote->value]);
+                    ->orWhereNotIn('display_type', [
+                        DisplayType::Product->value,
+                        DisplayType::LineSection->value,
+                        DisplayType::LineNote->value,
+                    ]);
             })
             ->delete();
 
@@ -69,20 +72,30 @@ final class PostMoveService
             throw new RuntimeException('Invoice requires a partner.');
         }
 
+        $isCustomer = $move->move_type->isOutbound();
+        $isRefund = $move->move_type->isRefund();
+        // Product line: customer invoice credits income; vendor bill debits expense; refunds flip.
+        $productIsDebit = ($isCustomer && $isRefund) || (! $isCustomer && ! $isRefund);
+
         $amountUntaxed = '0';
         $amountTax = '0';
         $amountTotal = '0';
-        $taxBuckets = []; // tax_id => ['tax' => Tax, 'base' =>, 'amount' =>]
+        $taxBuckets = [];
         $sequence = 10;
 
         foreach ($productLines as $line) {
             /** @var MoveLine $line */
             $taxes = $line->taxes;
-            if ($taxes->isEmpty() && $line->product?->sale_tax_id) {
-                $saleTax = Tax::query()->find($line->product->sale_tax_id);
-                if ($saleTax) {
-                    $line->taxes()->sync([$saleTax->id]);
-                    $taxes = collect([$saleTax]);
+            if ($taxes->isEmpty()) {
+                $fallbackTaxId = $isCustomer
+                    ? $line->product?->sale_tax_id
+                    : ($line->product?->purchase_tax_id ?: $move->company->default_purchase_tax_id);
+                if ($fallbackTaxId) {
+                    $fallback = Tax::query()->find($fallbackTaxId);
+                    if ($fallback) {
+                        $line->taxes()->sync([$fallback->id]);
+                        $taxes = collect([$fallback]);
+                    }
                 }
             }
 
@@ -93,30 +106,26 @@ final class PostMoveService
                 $taxes,
             );
 
-            $incomeAccount = $line->product?->resolveIncomeAccount()
-                ?? $move->company->incomeAccount
-                ?? throw new RuntimeException('Missing income account.');
+            $plAccount = $isCustomer
+                ? ($line->product?->resolveIncomeAccount() ?? $move->company->incomeAccount)
+                : ($line->product?->resolveExpenseAccount() ?? $move->company->expenseAccount);
 
+            if ($plAccount === null) {
+                throw new RuntimeException($isCustomer ? 'Missing income account.' : 'Missing expense account.');
+            }
+
+            $untaxed = $computed['untaxed'];
             $line->forceFill([
                 'company_id' => $move->company_id,
-                'account_id' => $incomeAccount->id,
+                'account_id' => $plAccount->id,
                 'partner_id' => $partner->id,
-                'price_subtotal' => $computed['untaxed'],
+                'price_subtotal' => $untaxed,
                 'price_total' => $computed['total'],
-                'debit' => '0',
-                'credit' => $move->move_type === MoveType::OutRefund ? '0' : $computed['untaxed'],
-                'balance' => $move->move_type === MoveType::OutRefund
-                    ? Money::of($computed['untaxed'])
-                    : Money::neg($computed['untaxed']),
+                'debit' => $productIsDebit ? $untaxed : '0',
+                'credit' => $productIsDebit ? '0' : $untaxed,
+                'balance' => $productIsDebit ? $untaxed : Money::neg($untaxed),
                 'sequence' => $sequence,
             ])->save();
-
-            if ($move->move_type === MoveType::OutRefund) {
-                $line->forceFill([
-                    'debit' => $computed['untaxed'],
-                    'credit' => '0',
-                ])->save();
-            }
 
             foreach ($computed['taxes'] as $row) {
                 $taxId = $row['tax']->id;
@@ -140,7 +149,7 @@ final class PostMoveService
         foreach ($taxBuckets as $bucket) {
             /** @var Tax $tax */
             $tax = $bucket['tax'];
-            $taxAccount = $move->move_type === MoveType::OutRefund
+            $taxAccount = $isRefund
                 ? ($tax->refundAccount ?? $tax->invoiceAccount)
                 : $tax->invoiceAccount;
 
@@ -149,7 +158,7 @@ final class PostMoveService
             }
 
             $amount = Money::round($bucket['amount']);
-            $isRefund = $move->move_type === MoveType::OutRefund;
+            $taxIsDebit = $productIsDebit;
 
             MoveLine::query()->create([
                 'move_id' => $move->id,
@@ -163,22 +172,23 @@ final class PostMoveService
                 'price_unit' => $amount,
                 'price_subtotal' => $amount,
                 'price_total' => $amount,
-                'debit' => $isRefund ? $amount : '0',
-                'credit' => $isRefund ? '0' : $amount,
-                'balance' => $isRefund ? $amount : Money::neg($amount),
+                'debit' => $taxIsDebit ? $amount : '0',
+                'credit' => $taxIsDebit ? '0' : $amount,
+                'balance' => $taxIsDebit ? $amount : Money::neg($amount),
                 'sequence' => $sequence,
             ]);
             $sequence += 10;
         }
 
-        $receivable = $partner->receivableAccount();
+        $counterpart = $isCustomer ? $partner->receivableAccount() : $partner->payableAccount();
         $total = Money::round($amountTotal);
-        $isRefund = $move->move_type === MoveType::OutRefund;
+        // AR/AP line flips relative to product lines so the move balances.
+        $counterpartIsDebit = ! $productIsDebit;
 
         MoveLine::query()->create([
             'move_id' => $move->id,
             'company_id' => $move->company_id,
-            'account_id' => $receivable->id,
+            'account_id' => $counterpart->id,
             'partner_id' => $partner->id,
             'display_type' => DisplayType::PaymentTerm,
             'name' => $partner->name,
@@ -186,9 +196,9 @@ final class PostMoveService
             'price_unit' => $total,
             'price_subtotal' => $total,
             'price_total' => $total,
-            'debit' => $isRefund ? '0' : $total,
-            'credit' => $isRefund ? $total : '0',
-            'balance' => $isRefund ? Money::neg($total) : $total,
+            'debit' => $counterpartIsDebit ? $total : '0',
+            'credit' => $counterpartIsDebit ? '0' : $total,
+            'balance' => $counterpartIsDebit ? $total : Money::neg($total),
             'sequence' => 1000,
         ]);
 

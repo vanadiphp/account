@@ -67,6 +67,8 @@ class MoveResource extends Resource
                     ->options([
                         MoveType::OutInvoice->value => 'Customer invoice',
                         MoveType::OutRefund->value => 'Credit note',
+                        MoveType::InInvoice->value => 'Vendor bill',
+                        MoveType::InRefund->value => 'Vendor refund',
                         MoveType::Entry->value => 'Journal entry',
                     ])
                     ->required()

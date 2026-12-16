@@ -27,8 +27,8 @@ final class RegisterPaymentService
                 throw new RuntimeException('Can only register payment on posted invoices.');
             }
 
-            if (! $invoice->move_type->isOutbound()) {
-                throw new RuntimeException('Phase A payments support customer invoices/refunds only.');
+            if (! $invoice->move_type->isInvoice()) {
+                throw new RuntimeException('Payments require an invoice or bill move.');
             }
 
             $amount = Money::round($amount);
@@ -51,8 +51,15 @@ final class RegisterPaymentService
             $liquidityAccount = $journal->defaultAccount
                 ?? throw new RuntimeException('Bank journal needs a default liquidity account.');
 
-            $receivable = $partner->receivableAccount();
-            $isRefund = $invoice->move_type === MoveType::OutRefund;
+            $isCustomer = $invoice->move_type->isOutbound();
+            $counterpart = $isCustomer ? $partner->receivableAccount() : $partner->payableAccount();
+
+            // Money into the bank: customer invoice payments + vendor refund receipts.
+            $moneyIn = match ($invoice->move_type) {
+                MoveType::OutInvoice, MoveType::InRefund => true,
+                MoveType::OutRefund, MoveType::InInvoice => false,
+                default => throw new RuntimeException('Unsupported move type for payment.'),
+            };
 
             $paymentMove = Move::query()->create([
                 'company_id' => $company->id,
@@ -65,29 +72,28 @@ final class RegisterPaymentService
                 'ref' => 'Payment for '.$invoice->name,
             ]);
 
-            // Liquidity vs AR
             MoveLine::query()->create([
                 'move_id' => $paymentMove->id,
                 'company_id' => $company->id,
                 'account_id' => $liquidityAccount->id,
                 'partner_id' => $partner->id,
                 'name' => 'Payment',
-                'debit' => $isRefund ? '0' : $amount,
-                'credit' => $isRefund ? $amount : '0',
-                'balance' => $isRefund ? Money::neg($amount) : $amount,
+                'debit' => $moneyIn ? $amount : '0',
+                'credit' => $moneyIn ? '0' : $amount,
+                'balance' => $moneyIn ? $amount : Money::neg($amount),
                 'sequence' => 10,
             ]);
 
             MoveLine::query()->create([
                 'move_id' => $paymentMove->id,
                 'company_id' => $company->id,
-                'account_id' => $receivable->id,
+                'account_id' => $counterpart->id,
                 'partner_id' => $partner->id,
                 'display_type' => DisplayType::PaymentTerm,
                 'name' => $invoice->name,
-                'debit' => $isRefund ? $amount : '0',
-                'credit' => $isRefund ? '0' : $amount,
-                'balance' => $isRefund ? $amount : Money::neg($amount),
+                'debit' => $moneyIn ? '0' : $amount,
+                'credit' => $moneyIn ? $amount : '0',
+                'balance' => $moneyIn ? Money::neg($amount) : $amount,
                 'sequence' => 20,
             ]);
 
@@ -107,7 +113,7 @@ final class RegisterPaymentService
                 'date' => $paymentMove->date,
                 'amount' => $amount,
                 'currency' => $invoice->currency,
-                'payment_type' => $isRefund ? 'outbound' : 'inbound',
+                'payment_type' => $moneyIn ? 'inbound' : 'outbound',
                 'state' => 'posted',
                 'memo' => $invoice->name,
             ]);

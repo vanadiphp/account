@@ -7,6 +7,7 @@ namespace Vanadi\Account;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
+use Vanadi\Account\Filament\Resources\Journals\JournalResource;
 use Vanadi\Account\Filament\Resources\Moves\MoveResource;
 use Vanadi\Account\Filament\Resources\Partners\PartnerResource;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
@@ -30,6 +31,7 @@ class AccountPlugin implements Plugin
             PartnerResource::class,
             ProductResource::class,
             MoveResource::class,
+            JournalResource::class,
         ]);
     }
 

@@ -76,4 +76,11 @@ class Product extends Model
             ?? $this->company->incomeAccount
             ?? throw new \RuntimeException('No income account configured for product.');
     }
+
+    public function resolveExpenseAccount(): Account
+    {
+        return $this->expenseAccount
+            ?? $this->company->expenseAccount
+            ?? throw new \RuntimeException('No expense account configured for product.');
+    }
 }
