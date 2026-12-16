@@ -29,6 +29,7 @@ class Product extends Model
         'etims_qty_unit_cd',
         'etims_origin_country',
         'etims_product_type',
+        'etims_synced_at',
     ];
 
     protected function casts(): array
@@ -37,6 +38,7 @@ class Product extends Model
             'list_price' => 'decimal:6',
             'standard_price' => 'decimal:6',
             'active' => 'boolean',
+            'etims_synced_at' => 'datetime',
         ];
     }
 

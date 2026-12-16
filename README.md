@@ -45,6 +45,10 @@ app(RegisterPaymentService::class)->register($posted, '500');
 
 Country packs register a `ChartTemplate` (e.g. `ke`) via `config/vanadi-account.php` → `chart_templates` or the registry.
 
+```bash
+php artisan vanadi-account:install-chart {company} ke
+```
+
 ## Develop
 
 ```bash

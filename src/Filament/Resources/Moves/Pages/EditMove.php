@@ -9,8 +9,10 @@ use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Vanadi\Account\Enums\MoveType;
 use Vanadi\Account\Filament\Resources\Moves\MoveResource;
 use Vanadi\Account\Models\Move;
+use Vanadi\Account\Services\InvoiceFactory;
 use Vanadi\Account\Services\PostMoveService;
 use Vanadi\Account\Services\RegisterPaymentService;
 use Vanadi\Account\Support\Money;
@@ -48,6 +50,18 @@ class EditMove extends EditRecord
                     $record->refresh();
                     $this->refreshFormData(['amount_residual']);
                     Notification::make()->title('Payment registered')->success()->send();
+                }),
+            Action::make('creditNote')
+                ->label('Create credit note')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->visible(fn (Move $record): bool => $record->isPosted()
+                    && in_array($record->move_type, [MoveType::OutInvoice, MoveType::InInvoice], true))
+                ->requiresConfirmation()
+                ->action(function (Move $record) {
+                    $refund = app(InvoiceFactory::class)->reverse($record);
+                    Notification::make()->title('Draft credit note '.$refund->id)->success()->send();
+
+                    return redirect(MoveResource::getUrl('edit', ['record' => $refund]));
                 }),
             Action::make('fiscalize')
                 ->label('Fiscalize eTIMS')

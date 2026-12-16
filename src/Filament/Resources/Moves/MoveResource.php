@@ -26,6 +26,7 @@ use Vanadi\Account\Enums\MoveType;
 use Vanadi\Account\Filament\Resources\Moves\Pages\CreateMove;
 use Vanadi\Account\Filament\Resources\Moves\Pages\EditMove;
 use Vanadi\Account\Filament\Resources\Moves\Pages\ListMoves;
+use Vanadi\Account\Filament\Resources\Moves\RelationManagers\LinesRelationManager;
 use Vanadi\Account\Models\Move;
 use Vanadi\Account\Models\Product;
 use Vanadi\Account\Support\SchemaColumns;
@@ -153,6 +154,13 @@ class MoveResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            LinesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

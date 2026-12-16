@@ -78,4 +78,44 @@ final class InvoiceFactory
 
         return $move->load('lines.taxes');
     }
+
+    /**
+     * Draft a credit note (out_refund) or vendor refund (in_refund) from a posted invoice/bill.
+     */
+    public function reverse(Move $source): Move
+    {
+        if (! $source->isPosted()) {
+            throw new \RuntimeException('Only posted moves can be reversed.');
+        }
+
+        $refundType = match ($source->move_type) {
+            MoveType::OutInvoice => MoveType::OutRefund,
+            MoveType::InInvoice => MoveType::InRefund,
+            default => throw new \RuntimeException('Can only reverse customer invoices or vendor bills.'),
+        };
+
+        $source->load(['lines.taxes', 'lines.product', 'company', 'partner']);
+        $lines = [];
+        foreach ($source->lines as $line) {
+            if ($line->display_type !== DisplayType::Product || $line->product === null) {
+                continue;
+            }
+            $lines[] = [
+                'product' => $line->product,
+                'quantity' => $line->quantity,
+                'price_unit' => $line->price_unit,
+                'discount' => $line->discount,
+                'taxes' => $line->taxes->all(),
+            ];
+        }
+
+        $refund = $this->draft($source->company, $source->partner, $lines, $refundType);
+        $refund->forceFill([
+            'reversed_entry_id' => $source->id,
+            'ref' => 'Reversal of '.$source->name,
+        ])->save();
+
+        return $refund->refresh()->load('lines.taxes');
+    }
 }
+

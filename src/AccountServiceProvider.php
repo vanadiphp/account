@@ -6,6 +6,7 @@ namespace Vanadi\Account;
 
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use Vanadi\Account\Commands\InstallChartCommand;
 use Vanadi\Account\Support\ChartTemplateRegistry;
 
 class AccountServiceProvider extends PackageServiceProvider
@@ -15,6 +16,9 @@ class AccountServiceProvider extends PackageServiceProvider
         $package
             ->name('vanadi-account')
             ->hasConfigFile('vanadi-account')
+            ->hasCommands([
+                InstallChartCommand::class,
+            ])
             ->discoversMigrations();
     }
 

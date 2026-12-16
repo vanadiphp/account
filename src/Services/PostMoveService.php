@@ -9,6 +9,7 @@ use RuntimeException;
 use Vanadi\Account\Enums\DisplayType;
 use Vanadi\Account\Enums\MoveState;
 use Vanadi\Account\Enums\MoveType;
+use Vanadi\Account\Events\MovePosted;
 use Vanadi\Account\Models\Move;
 use Vanadi\Account\Models\MoveLine;
 use Vanadi\Account\Models\Tax;
@@ -45,7 +46,10 @@ final class PostMoveService
                 'amount_residual' => $move->amount_total,
             ])->save();
 
-            return $move->refresh()->load('lines');
+            $posted = $move->refresh()->load('lines');
+            event(new MovePosted($posted));
+
+            return $posted;
         });
     }
 
