@@ -16,6 +16,7 @@ class AccountServiceProvider extends PackageServiceProvider
         $package
             ->name('vanadi-account')
             ->hasConfigFile('vanadi-account')
+            ->hasViews()
             ->hasCommands([
                 InstallChartCommand::class,
             ])

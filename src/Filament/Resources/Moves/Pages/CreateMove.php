@@ -17,6 +17,16 @@ class CreateMove extends CreateRecord
 {
     protected static string $resource = MoveResource::class;
 
+    public function mount(): void
+    {
+        parent::mount();
+
+        $type = request()->query('move_type');
+        if (is_string($type) && MoveType::tryFrom($type)) {
+            $this->data['move_type'] = $type;
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */

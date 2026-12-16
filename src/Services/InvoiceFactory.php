@@ -110,10 +110,15 @@ final class InvoiceFactory
         }
 
         $refund = $this->draft($source->company, $source->partner, $lines, $refundType);
-        $refund->forceFill([
+        $refundData = [
             'reversed_entry_id' => $source->id,
             'ref' => 'Reversal of '.$source->name,
-        ])->save();
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn($refund->getTable(), 'etims_org_invc_no')
+            && $source->etims_invc_no) {
+            $refundData['etims_org_invc_no'] = $source->etims_invc_no;
+        }
+        $refund->forceFill($refundData)->save();
 
         return $refund->refresh()->load('lines.taxes');
     }

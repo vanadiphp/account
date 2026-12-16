@@ -6,6 +6,7 @@ namespace Vanadi\Account;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Vanadi\Account\Filament\Pages\SetupAccounting;
 use Vanadi\Account\Filament\Resources\Accounts\AccountResource;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
 use Vanadi\Account\Filament\Resources\Journals\JournalResource;
@@ -13,6 +14,7 @@ use Vanadi\Account\Filament\Resources\Moves\MoveResource;
 use Vanadi\Account\Filament\Resources\Partners\PartnerResource;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Filament\Resources\Taxes\TaxResource;
+use Vanadi\Account\Filament\Widgets\AccountingHealthWidget;
 
 class AccountPlugin implements Plugin
 {
@@ -28,15 +30,22 @@ class AccountPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
-        $panel->resources([
-            CompanyResource::class,
-            PartnerResource::class,
-            ProductResource::class,
-            MoveResource::class,
-            JournalResource::class,
-            TaxResource::class,
-            AccountResource::class,
-        ]);
+        $panel
+            ->resources([
+                CompanyResource::class,
+                PartnerResource::class,
+                ProductResource::class,
+                MoveResource::class,
+                JournalResource::class,
+                TaxResource::class,
+                AccountResource::class,
+            ])
+            ->pages([
+                SetupAccounting::class,
+            ])
+            ->widgets([
+                AccountingHealthWidget::class,
+            ]);
     }
 
     public function boot(Panel $panel): void

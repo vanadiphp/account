@@ -43,31 +43,53 @@ class CompanyResource extends Resource
                 TextInput::make('name')->required()->maxLength(255),
                 TextInput::make('currency')->required()->default('KES')->maxLength(3),
                 TextInput::make('country_code')->default('KE')->maxLength(2),
-                TextInput::make('chart_template')->disabled()->dehydrated(false),
-            ]),
-            Section::make('Kenya / eTIMS')
-                ->visible(fn (): bool => SchemaColumns::has(Company::class, 'kra_pin'))
-                ->schema([
-                    TextInput::make('kra_pin')->label('KRA PIN')->maxLength(20),
-                    TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->maxLength(8)->default('00'),
-                    TextInput::make('etims_device_serial')->label('Device serial')->maxLength(255),
-                    TextInput::make('etims_sdc_id')->label('SDC ID')->maxLength(255),
-                    TextInput::make('etims_cmc_key')->label('CMC key')->password()->revealable(),
-                ]),
-            Section::make('Defaults')->schema([
+                TextInput::make('chart_template')->disabled()->dehydrated(false)
+                    ->helperText('Use Install chart or the Setup wizard.'),
+            ])->columns(2),
+            Section::make('Accounting defaults')->schema([
                 Select::make('default_sale_tax_id')
                     ->relationship('defaultSaleTax', 'name')
+                    ->searchable()
+                    ->preload(),
+                Select::make('default_purchase_tax_id')
+                    ->relationship('defaultPurchaseTax', 'name')
                     ->searchable()
                     ->preload(),
                 Select::make('income_account_id')
                     ->relationship('incomeAccount', 'name')
                     ->searchable()
                     ->preload(),
+                Select::make('expense_account_id')
+                    ->relationship('expenseAccount', 'name')
+                    ->searchable()
+                    ->preload(),
                 Select::make('account_receivable_id')
                     ->relationship('accountReceivable', 'name')
                     ->searchable()
                     ->preload(),
+                Select::make('account_payable_id')
+                    ->relationship('accountPayable', 'name')
+                    ->searchable()
+                    ->preload(),
             ])->columns(2),
+            Section::make('Kenya fiscal')
+                ->description('Taxpayer identity and default OSCU branch.')
+                ->visible(fn (): bool => SchemaColumns::has(Company::class, 'kra_pin'))
+                ->schema([
+                    TextInput::make('kra_pin')
+                        ->label('KRA PIN')
+                        ->maxLength(20)
+                        ->helperText('e.g. P000000000X'),
+                    TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->maxLength(8)->default('00'),
+                ])->columns(2),
+            Section::make('eTIMS device')
+                ->description('Filled by OSCU selectInitOsdcInfo — do not paste production CMC keys into git.')
+                ->visible(fn (): bool => SchemaColumns::has(Company::class, 'etims_device_serial'))
+                ->schema([
+                    TextInput::make('etims_device_serial')->label('Device serial')->maxLength(255),
+                    TextInput::make('etims_sdc_id')->label('SDC ID')->maxLength(255)->disabled()->dehydrated(false),
+                    TextInput::make('etims_cmc_key')->label('CMC key')->password()->revealable(),
+                ])->columns(2),
         ]);
     }
 
