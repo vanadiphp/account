@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Vanadi\Account\Filament\Resources\Companies;
+
+use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use UnitEnum;
+use Vanadi\Account\Filament\Resources\Companies\Pages\CreateCompany;
+use Vanadi\Account\Filament\Resources\Companies\Pages\EditCompany;
+use Vanadi\Account\Filament\Resources\Companies\Pages\ListCompanies;
+use Vanadi\Account\Models\Company;
+use Vanadi\Account\Support\SchemaColumns;
+
+class CompanyResource extends Resource
+{
+    protected static ?string $model = Company::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make('Company')->schema([
+                TextInput::make('name')->required()->maxLength(255),
+                TextInput::make('currency')->required()->default('KES')->maxLength(3),
+                TextInput::make('country_code')->default('KE')->maxLength(2),
+                TextInput::make('chart_template')->disabled()->dehydrated(false),
+            ]),
+            Section::make('Kenya / eTIMS')
+                ->visible(fn (): bool => SchemaColumns::has(Company::class, 'kra_pin'))
+                ->schema([
+                    TextInput::make('kra_pin')->label('KRA PIN')->maxLength(20),
+                    TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->maxLength(8)->default('00'),
+                    TextInput::make('etims_device_serial')->label('Device serial')->maxLength(255),
+                    TextInput::make('etims_sdc_id')->label('SDC ID')->maxLength(255),
+                    TextInput::make('etims_cmc_key')->label('CMC key')->password()->revealable(),
+                ]),
+            Section::make('Defaults')->schema([
+                Select::make('default_sale_tax_id')
+                    ->relationship('defaultSaleTax', 'name')
+                    ->searchable()
+                    ->preload(),
+                Select::make('income_account_id')
+                    ->relationship('incomeAccount', 'name')
+                    ->searchable()
+                    ->preload(),
+                Select::make('account_receivable_id')
+                    ->relationship('accountReceivable', 'name')
+                    ->searchable()
+                    ->preload(),
+            ])->columns(2),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable()->weight('medium'),
+                TextColumn::make('currency')->badge(),
+                TextColumn::make('country_code')->label('Country'),
+                TextColumn::make('chart_template')->placeholder('—'),
+                TextColumn::make('kra_pin')
+                    ->label('PIN')
+                    ->toggleable()
+                    ->visible(fn (): bool => SchemaColumns::has(Company::class, 'kra_pin')),
+                TextColumn::make('updated_at')->dateTime()->since()->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->defaultSort('name')
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListCompanies::route('/'),
+            'create' => CreateCompany::route('/create'),
+            'edit' => EditCompany::route('/{record}/edit'),
+        ];
+    }
+}

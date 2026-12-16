@@ -1,0 +1,72 @@
+{
+    "name": "vanadiphp/account",
+    "description": "Vanadi accounting core for Laravel/Filament — Odoo-style journals, taxes, and account moves (invoices as moves).",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "vanadi",
+        "vanadiphp",
+        "accounting",
+        "invoicing",
+        "filament",
+        "laravel",
+        "odoo",
+        "ledger"
+    ],
+    "homepage": "https://github.com/vanadiphp/account",
+    "authors": [
+        {
+            "name": "Sam Maosa",
+            "email": "maosa.sam@gmail.com",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "filament/filament": "^4.0|^5.0",
+        "illuminate/contracts": "^11.28|^12.0|^13.0",
+        "illuminate/database": "^11.28|^12.0|^13.0",
+        "illuminate/support": "^11.28|^12.0|^13.0",
+        "spatie/laravel-package-tools": "^1.16"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.18",
+        "larastan/larastan": "^3.1",
+        "orchestra/testbench": "^9.12|^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0",
+        "pestphp/pest-plugin-laravel": "^3.0|^4.0",
+        "phpstan/extension-installer": "^1.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Vanadi\\Account\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Vanadi\\Account\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Vanadi\\Account\\AccountServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/pest",
+        "lint": "vendor/bin/pint --test",
+        "format": "vendor/bin/pint",
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G"
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "phpstan/extension-installer": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
