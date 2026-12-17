@@ -55,10 +55,10 @@ final class RegisterPaymentService
             $counterpart = $isCustomer ? $partner->receivableAccount() : $partner->payableAccount();
 
             // Money into the bank: customer invoice payments + vendor refund receipts.
+            // Non-invoice types are rejected above via isInvoice().
             $moneyIn = match ($invoice->move_type) {
                 MoveType::OutInvoice, MoveType::InRefund => true,
                 MoveType::OutRefund, MoveType::InInvoice => false,
-                default => throw new RuntimeException('Unsupported move type for payment.'),
             };
 
             $paymentMove = Move::query()->create([

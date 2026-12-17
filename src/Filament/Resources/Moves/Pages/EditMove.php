@@ -11,13 +11,16 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Mail;
 use Vanadi\Account\Enums\MoveType;
 use Vanadi\Account\Filament\Resources\Moves\MoveResource;
+use Vanadi\Account\Mail\InvoiceMail;
 use Vanadi\Account\Models\Move;
 use Vanadi\Account\Services\InvoiceFactory;
 use Vanadi\Account\Services\PostMoveService;
 use Vanadi\Account\Services\RegisterPaymentService;
 use Vanadi\Account\Support\Money;
+use Vanadi\Etims\Services\FiscalizeMove;
 
 class EditMove extends EditRecord
 {
@@ -90,8 +93,8 @@ class EditMove extends EditRecord
                     ->visible(fn (Move $record): bool => $record->isPosted() && filled($record->partner?->email))
                     ->requiresConfirmation()
                     ->action(function (Move $record): void {
-                        \Illuminate\Support\Facades\Mail::to($record->partner->email)
-                            ->send(new \Vanadi\Account\Mail\InvoiceMail($record));
+                        Mail::to($record->partner->email)
+                            ->send(new InvoiceMail($record));
                         Notification::make()->title('Invoice emailed to '.$record->partner->email)->success()->send();
                     }),
             ])
@@ -131,10 +134,10 @@ class EditMove extends EditRecord
                 ->label('Fiscalize eTIMS')
                 ->icon('heroicon-o-qr-code')
                 ->visible(fn (Move $record): bool => $record->isPosted()
-                    && class_exists(\Vanadi\Etims\Services\FiscalizeMove::class)
+                    && class_exists(FiscalizeMove::class)
                     && in_array($record->move_type->value, ['out_invoice', 'out_refund'], true))
                 ->action(function (Move $record): void {
-                    $submission = app(\Vanadi\Etims\Services\FiscalizeMove::class)->queue($record);
+                    $submission = app(FiscalizeMove::class)->queue($record);
                     $record->refresh();
                     $this->refreshFormData([
                         'etims_state',

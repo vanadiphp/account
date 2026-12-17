@@ -6,6 +6,7 @@ namespace Vanadi\Account\Tests;
 
 use Orchestra\Testbench\TestCase as Orchestra;
 use Vanadi\Account\AccountServiceProvider;
+use Vanadi\Account\Charts\GenericChartTemplate;
 
 abstract class TestCase extends Orchestra
 {
@@ -32,7 +33,7 @@ abstract class TestCase extends Orchestra
             'prefix' => '',
         ]);
         $app['config']->set('vanadi-account.chart_templates', [
-            \Vanadi\Account\Charts\GenericChartTemplate::class,
+            GenericChartTemplate::class,
         ]);
     }
 }

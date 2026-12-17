@@ -21,6 +21,21 @@ it('computes exclusive percent tax', function (): void {
         ->and($result['total'])->toBe('232.00');
 });
 
+it('applies a percent discount before computing tax', function (): void {
+    $tax = new Tax([
+        'name' => 'VAT 16%',
+        'amount_type' => TaxAmountType::Percent,
+        'amount' => '16',
+        'price_include' => false,
+    ]);
+
+    $result = (new TaxCalculator)->compute('100', '1', '10', [$tax]);
+
+    expect($result['untaxed'])->toBe('90.00')
+        ->and($result['tax'])->toBe('14.40')
+        ->and($result['total'])->toBe('104.40');
+});
+
 it('extracts base from price-included tax', function (): void {
     $tax = new Tax([
         'name' => 'VAT 16%',

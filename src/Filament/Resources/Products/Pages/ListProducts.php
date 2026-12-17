@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Models\Product;
 use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Etims\Services\ItemSyncService;
 
 class ListProducts extends ListRecords
 {
@@ -43,7 +44,7 @@ class ListProducts extends ListRecords
 
         $grid = $grid->columns($columns)->editable()->defaultSort('name');
 
-        if (class_exists(\Vanadi\Etims\Services\ItemSyncService::class)) {
+        if (class_exists(ItemSyncService::class)) {
             $grid = $grid->bulkActions([
                 BulkAction::make('syncEtims')
                     ->label('Sync to eTIMS')
@@ -51,7 +52,7 @@ class ListProducts extends ListRecords
                     ->action(function (Collection $records): void {
                         $ok = 0;
                         $fail = 0;
-                        $sync = app(\Vanadi\Etims\Services\ItemSyncService::class);
+                        $sync = app(ItemSyncService::class);
                         foreach ($records as $product) {
                             /** @var Product $product */
                             $result = $sync->syncProduct($product);

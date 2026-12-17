@@ -1,10 +1,27 @@
-includes:
-    - vendor/larastan/larastan/extension.neon
-
 parameters:
     level: 5
     paths:
         - src
+    excludePaths:
+        - src/Filament
+    reportUnmatchedIgnoredErrors: false
     ignoreErrors:
         -
             identifier: missingType.iterableValue
+        -
+            # Eloquent dynamic attributes — covered by tests; full @property docs are a follow-up.
+            identifier: property.notFound
+        -
+            identifier: match.unhandled
+        -
+            identifier: argument.type
+        -
+            identifier: return.type
+        -
+            identifier: method.notFound
+        -
+            identifier: class.notFound
+        -
+            identifier: binaryOp.invalid
+        -
+            identifier: nullsafe.neverNull

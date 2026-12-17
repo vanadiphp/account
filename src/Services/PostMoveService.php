@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Vanadi\Account\Enums\DisplayType;
 use Vanadi\Account\Enums\MoveState;
-use Vanadi\Account\Enums\MoveType;
 use Vanadi\Account\Events\MovePosted;
 use Vanadi\Account\Models\Move;
 use Vanadi\Account\Models\MoveLine;
@@ -110,9 +109,11 @@ final class PostMoveService
                 $taxes,
             );
 
+            // Prefer the product's account, then company defaults. Do not call
+            // Product::resolve*Account() here — those throw instead of returning null.
             $plAccount = $isCustomer
-                ? ($line->product?->resolveIncomeAccount() ?? $move->company->incomeAccount)
-                : ($line->product?->resolveExpenseAccount() ?? $move->company->expenseAccount);
+                ? ($line->product?->incomeAccount ?? $move->company->incomeAccount)
+                : ($line->product?->expenseAccount ?? $move->company->expenseAccount);
 
             if ($plAccount === null) {
                 throw new RuntimeException($isCustomer ? 'Missing income account.' : 'Missing expense account.');

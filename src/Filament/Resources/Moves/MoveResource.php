@@ -7,6 +7,7 @@ namespace Vanadi\Account\Filament\Resources\Moves;
 use BackedEnum;
 use Coolsam\FilamentGrid\Columns\BadgeColumn;
 use Coolsam\FilamentGrid\Columns\BelongsToColumn;
+use Coolsam\FilamentGrid\Columns\Column;
 use Coolsam\FilamentGrid\Columns\DateColumn;
 use Coolsam\FilamentGrid\Columns\MoneyColumn;
 use Coolsam\FilamentGrid\Columns\NumberColumn;
@@ -89,7 +90,7 @@ class MoveResource extends Resource
     }
 
     /**
-     * @return list<\Coolsam\FilamentGrid\Columns\Column>
+     * @return list<Column>
      */
     public static function lineGridColumns(): array
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vanadi\Account\Services;
 
+use Illuminate\Support\Facades\Schema;
 use Vanadi\Account\Enums\DisplayType;
 use Vanadi\Account\Enums\JournalType;
 use Vanadi\Account\Enums\MoveState;
@@ -114,7 +115,7 @@ final class InvoiceFactory
             'reversed_entry_id' => $source->id,
             'ref' => 'Reversal of '.$source->name,
         ];
-        if (\Illuminate\Support\Facades\Schema::hasColumn($refund->getTable(), 'etims_org_invc_no')
+        if (Schema::hasColumn($refund->getTable(), 'etims_org_invc_no')
             && $source->etims_invc_no) {
             $refundData['etims_org_invc_no'] = $source->etims_invc_no;
         }
@@ -123,4 +124,3 @@ final class InvoiceFactory
         return $refund->refresh()->load('lines.taxes');
     }
 }
-

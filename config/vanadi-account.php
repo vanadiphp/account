@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Vanadi\Account\Charts\GenericChartTemplate;
 
 return [
     /*
@@ -27,6 +28,6 @@ return [
     | Country packs (e.g. vanadiphp/l10n-ke) register additional templates.
     */
     'chart_templates' => [
-        \Vanadi\Account\Charts\GenericChartTemplate::class,
+        GenericChartTemplate::class,
     ],
 ];

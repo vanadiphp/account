@@ -25,6 +25,9 @@ use Vanadi\Account\Models\Tax;
 use Vanadi\Account\Services\ChartInstaller;
 use Vanadi\Account\Support\ChartTemplateRegistry;
 use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Etims\Services\CodeListSyncService;
+use Vanadi\Etims\Services\DeviceInitService;
+use Vanadi\Etims\Services\ItemSyncService;
 
 class SetupAccounting extends Page
 {
@@ -139,7 +142,7 @@ class SetupAccounting extends Page
                                 ->label('Prefer auto-fiscalize on post')
                                 ->helperText('Reminder only — set VANADI_ETIMS_AUTO_FISCALIZE=true in the host .env.'),
                         ])
-                        ->visible(fn (): bool => class_exists(\Vanadi\Etims\Services\DeviceInitService::class)
+                        ->visible(fn (): bool => class_exists(DeviceInitService::class)
                             && SchemaColumns::has(Company::class, 'etims_device_serial')),
                 ])->submitAction(new HtmlString(Blade::render(<<<'BLADE'
                     <x-filament::button type="submit" size="sm">
@@ -173,9 +176,9 @@ class SetupAccounting extends Page
             ])->save();
         }
 
-        if (! empty($data['run_device_init']) && class_exists(\Vanadi\Etims\Services\DeviceInitService::class)) {
+        if (! empty($data['run_device_init']) && class_exists(DeviceInitService::class)) {
             try {
-                $result = app(\Vanadi\Etims\Services\DeviceInitService::class)->initialize(
+                $result = app(DeviceInitService::class)->initialize(
                     $company->fresh(),
                     $data['etims_device_serial'] ?? null,
                 );
@@ -187,10 +190,10 @@ class SetupAccounting extends Page
             }
         }
 
-        if (! empty($data['sync_classifications']) && class_exists(\Vanadi\Etims\Services\ItemSyncService::class)) {
-            app(\Vanadi\Etims\Services\ItemSyncService::class)->syncClassifications($company->fresh());
-            if (class_exists(\Vanadi\Etims\Services\CodeListSyncService::class)) {
-                app(\Vanadi\Etims\Services\CodeListSyncService::class)->sync($company->fresh());
+        if (! empty($data['sync_classifications']) && class_exists(ItemSyncService::class)) {
+            app(ItemSyncService::class)->syncClassifications($company->fresh());
+            if (class_exists(CodeListSyncService::class)) {
+                app(CodeListSyncService::class)->sync($company->fresh());
             }
         }
 

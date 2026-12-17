@@ -11,6 +11,7 @@ use Vanadi\Account\Models\Journal;
 use Vanadi\Account\Models\Product;
 use Vanadi\Account\Models\Tax;
 use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Etims\Models\EtimsSubmission;
 
 class AccountingHealthWidget extends StatsOverviewWidget
 {
@@ -53,8 +54,8 @@ class AccountingHealthWidget extends StatsOverviewWidget
                 ->color($unsynced === 0 ? 'success' : 'warning');
         }
 
-        if (class_exists(\Vanadi\Etims\Models\EtimsSubmission::class)) {
-            $failed = \Vanadi\Etims\Models\EtimsSubmission::query()
+        if (class_exists(EtimsSubmission::class)) {
+            $failed = EtimsSubmission::query()
                 ->where('status', 'failed')
                 ->count();
             $stats[] = Stat::make('Failed eTIMS outbox', (string) $failed)

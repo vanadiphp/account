@@ -7,12 +7,14 @@ namespace Vanadi\Account\Filament\Resources\Companies\Pages;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
 use Vanadi\Account\Models\Company;
 use Vanadi\Account\Services\ChartInstaller;
 use Vanadi\Account\Support\ChartTemplateRegistry;
+use Vanadi\Etims\Services\DeviceInitService;
 
 class EditCompany extends EditRecord
 {
@@ -40,15 +42,15 @@ class EditCompany extends EditRecord
             Action::make('initEtimsDevice')
                 ->label('Init eTIMS device')
                 ->icon('heroicon-o-cpu-chip')
-                ->visible(fn (): bool => class_exists(\Vanadi\Etims\Services\DeviceInitService::class))
+                ->visible(fn (): bool => class_exists(DeviceInitService::class))
                 ->form([
-                    \Filament\Forms\Components\TextInput::make('device_serial')
+                    TextInput::make('device_serial')
                         ->label('Device serial (dvcSrlNo)')
                         ->required()
                         ->default(fn (Company $record): ?string => $record->etims_device_serial),
                 ])
                 ->action(function (array $data, Company $record): void {
-                    $result = app(\Vanadi\Etims\Services\DeviceInitService::class)
+                    $result = app(DeviceInitService::class)
                         ->initialize($record, $data['device_serial']);
                     $record->refresh();
                     $this->refreshFormData(['etims_cmc_key', 'etims_sdc_id', 'etims_device_serial']);
@@ -62,4 +64,3 @@ class EditCompany extends EditRecord
         ];
     }
 }
-
