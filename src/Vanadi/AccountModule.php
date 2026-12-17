@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Vanadi\Account\Vanadi;
 
-use Filament\Support\Colors\Color;
-use Filament\Support\Icons\Heroicon;
 use Vanadi\Account\AccountPlugin;
 use Vanadi\Account\Filament\Resources\Accounts\AccountResource;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
@@ -14,10 +12,12 @@ use Vanadi\Account\Filament\Resources\Moves\MoveResource;
 use Vanadi\Account\Filament\Resources\Partners\PartnerResource;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Filament\Resources\Taxes\TaxResource;
-use Vanadi\Filament\Contracts\VanadiModule;
-use Vanadi\Filament\Support\PanelDefinition;
 
-final class AccountModule implements VanadiModule
+/**
+ * Registered with vanadiphp/filament via RegisterVanadiModules when that package is installed.
+ * Intentionally avoids type-hinting Vanadi\Filament classes so account stays installable alone.
+ */
+final class AccountModule
 {
     public function id(): string
     {
@@ -29,26 +29,34 @@ final class AccountModule implements VanadiModule
         return 'Accounting';
     }
 
+    /**
+     * @return list<string>
+     */
     public function dependsOn(): array
     {
         return [];
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
     public function panels(): array
     {
         return [
-            'accounting' => new PanelDefinition(
-                id: 'accounting',
-                path: 'accounting',
-                brandName: 'Accounting',
-                owningModuleId: 'account',
-                sort: 20,
-                icon: Heroicon::OutlinedBanknotes,
-                accent: Color::Blue,
-            ),
+            'accounting' => [
+                'path' => 'accounting',
+                'brandName' => 'Accounting',
+                'owningModuleId' => 'account',
+                'sort' => 20,
+                'icon' => 'banknotes',
+                'accent' => 'blue',
+            ],
         ];
     }
 
+    /**
+     * @return list<object>
+     */
     public function pluginsFor(string $panelId): array
     {
         if ($panelId !== 'accounting') {
@@ -58,6 +66,9 @@ final class AccountModule implements VanadiModule
         return [AccountPlugin::make()];
     }
 
+    /**
+     * @return list<class-string>
+     */
     public function resources(): array
     {
         return [
