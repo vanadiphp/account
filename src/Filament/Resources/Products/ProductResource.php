@@ -38,11 +38,19 @@ class ProductResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    /** Avoid colliding with host app Product resources that also use `/products`. */
+    protected static ?string $slug = 'account-products';
+
+    protected static ?string $navigationLabel = 'Products';
+
+    protected static ?string $modelLabel = 'product';
+
+    protected static ?string $pluralModelLabel = 'products';
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Section::make()->schema([
-                Select::make('company_id')->relationship('company', 'name')->required()->searchable()->preload(),
                 TextInput::make('name')->required()->maxLength(255),
                 TextInput::make('default_code')->label('SKU')->maxLength(64),
                 TextInput::make('list_price')->numeric()->required()->default(0),

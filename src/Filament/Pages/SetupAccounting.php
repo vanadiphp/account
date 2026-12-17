@@ -24,6 +24,7 @@ use Vanadi\Account\Models\Journal;
 use Vanadi\Account\Models\Tax;
 use Vanadi\Account\Services\ChartInstaller;
 use Vanadi\Account\Support\ChartTemplateRegistry;
+use Vanadi\Account\Support\CurrentCompany;
 use Vanadi\Account\Support\SchemaColumns;
 use Vanadi\Etims\Services\CodeListSyncService;
 use Vanadi\Etims\Services\DeviceInitService;
@@ -48,7 +49,7 @@ class SetupAccounting extends Page
 
     public function mount(): void
     {
-        $company = Company::query()->latest('id')->first();
+        $company = CurrentCompany::get() ?? Company::query()->latest('id')->first();
         $this->form->fill([
             'company_id' => $company?->id,
             'company_name' => $company?->name,
@@ -70,15 +71,20 @@ class SetupAccounting extends Page
             ->components([
                 Wizard::make([
                     Step::make('Company')
-                        ->description('Pick an existing company or create one.')
+                        ->description('Uses the current company tenant, or create one.')
                         ->schema([
                             Select::make('company_id')
-                                ->label('Existing company')
+                                ->label('Company')
                                 ->options(fn (): array => Company::query()->orderBy('name')->pluck('name', 'id')->all())
                                 ->searchable()
                                 ->nullable()
+                                ->default(fn () => CurrentCompany::id())
+                                ->visible(fn (): bool => CurrentCompany::get() === null)
                                 ->helperText('Leave empty to create a new company below.'),
-                            TextInput::make('company_name')->label('New company name')->maxLength(255),
+                            TextInput::make('company_name')
+                                ->label('New company name')
+                                ->maxLength(255)
+                                ->visible(fn (): bool => CurrentCompany::get() === null && blank($this->data['company_id'] ?? null)),
                             TextInput::make('currency')->default('KES')->required()->maxLength(3),
                             TextInput::make('country_code')->default('KE')->required()->maxLength(2),
                         ]),
@@ -212,16 +218,27 @@ class SetupAccounting extends Page
      */
     private function resolveCompany(array $data): Company
     {
+        if ($tenant = CurrentCompany::get()) {
+            return $tenant;
+        }
+
         if (! empty($data['company_id'])) {
             return Company::query()->findOrFail($data['company_id']);
         }
 
         if (! empty($data['company_name'])) {
-            return Company::query()->create([
+            $company = Company::query()->create([
                 'name' => $data['company_name'],
                 'currency' => $data['currency'] ?? 'KES',
                 'country_code' => $data['country_code'] ?? 'KE',
             ]);
+
+            $user = auth()->user();
+            if ($user !== null && method_exists($user, 'companies')) {
+                $user->companies()->syncWithoutDetaching([$company->getKey()]);
+            }
+
+            return $company;
         }
 
         throw new \InvalidArgumentException('Select or create a company.');

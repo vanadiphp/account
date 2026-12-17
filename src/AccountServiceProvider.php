@@ -20,7 +20,8 @@ class AccountServiceProvider extends PackageServiceProvider
             ->hasCommands([
                 InstallChartCommand::class,
             ])
-            ->discoversMigrations();
+            ->discoversMigrations()
+            ->runsMigrations();
     }
 
     public function packageRegistered(): void

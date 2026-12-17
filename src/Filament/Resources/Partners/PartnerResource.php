@@ -9,7 +9,6 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -42,7 +41,6 @@ class PartnerResource extends Resource
     {
         return $schema->components([
             Section::make()->schema([
-                Select::make('company_id')->relationship('company', 'name')->required()->searchable()->preload(),
                 TextInput::make('name')->required()->maxLength(255),
                 TextInput::make('email')->email()->maxLength(255),
                 TextInput::make('vat')->label('VAT')->maxLength(64),
@@ -63,7 +61,6 @@ class PartnerResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')->searchable()->sortable()->weight('medium'),
-                TextColumn::make('company.name')->sortable(),
                 TextColumn::make('email')->toggleable(),
                 TextColumn::make('kra_pin')
                     ->label('PIN')

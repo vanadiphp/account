@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace Vanadi\Account\Models;
 
+use Filament\Models\Contracts\HasName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Str;
 use Vanadi\Account\Models\Concerns\HasVanadiTable;
+use Vanadi\Account\Support\SchemaColumns;
 
-class Company extends Model
+class Company extends Model implements HasName
 {
     use HasVanadiTable;
 
     protected $fillable = [
         'name',
+        'slug',
         'currency',
         'country_code',
         'chart_template',
@@ -31,9 +37,47 @@ class Company extends Model
         'etims_cmc_key',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (Company $company): void {
+            if (! SchemaColumns::has($company, 'slug')) {
+                return;
+            }
+
+            if (filled($company->slug)) {
+                return;
+            }
+
+            $company->slug = static::uniqueSlugFromName((string) $company->name);
+        });
+    }
+
     protected static function vanadiTableBase(): string
     {
         return 'companies';
+    }
+
+    public function getFilamentName(): string
+    {
+        return (string) $this->name;
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return SchemaColumns::has($this, 'slug') ? 'slug' : 'id';
+    }
+
+    /**
+     * @return BelongsToMany<User, $this>
+     */
+    public function users(): BelongsToMany
+    {
+        $userModel = config('vanadi-account.user_model') ?: config('auth.providers.users.model');
+
+        return $this->belongsToMany(
+            (string) $userModel,
+            config('vanadi-account.table_prefix', 'vanadi_').'company_user',
+        )->withTimestamps();
     }
 
     public function accounts(): HasMany
@@ -94,5 +138,19 @@ class Company extends Model
     public function defaultPurchaseTax(): BelongsTo
     {
         return $this->belongsTo(Tax::class, 'default_purchase_tax_id');
+    }
+
+    public static function uniqueSlugFromName(string $name): string
+    {
+        $base = Str::slug($name) ?: 'company';
+        $slug = $base;
+        $i = 1;
+
+        while (static::query()->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$i;
+            $i++;
+        }
+
+        return $slug;
     }
 }

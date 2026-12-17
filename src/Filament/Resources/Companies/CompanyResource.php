@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 use Vanadi\Account\Filament\Resources\Companies\Pages\CreateCompany;
 use Vanadi\Account\Filament\Resources\Companies\Pages\EditCompany;
@@ -27,6 +28,9 @@ use Vanadi\Account\Support\SchemaColumns;
 class CompanyResource extends Resource
 {
     protected static ?string $model = Company::class;
+
+    /** Companies are the tenants — do not scope this resource to the current company. */
+    protected static bool $isScopedToTenant = false;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 
@@ -41,6 +45,8 @@ class CompanyResource extends Resource
         return $schema->components([
             Section::make('Company')->schema([
                 TextInput::make('name')->required()->maxLength(255),
+                TextInput::make('slug')->maxLength(255)->unique(ignoreRecord: true)
+                    ->helperText('Used in panel URLs when multi-company tenancy is enabled.'),
                 TextInput::make('currency')->required()->default('KES')->maxLength(3),
                 TextInput::make('country_code')->default('KE')->maxLength(2),
                 TextInput::make('chart_template')->disabled()->dehydrated(false)
@@ -98,6 +104,7 @@ class CompanyResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')->searchable()->sortable()->weight('medium'),
+                TextColumn::make('slug')->toggleable()->searchable(),
                 TextColumn::make('currency')->badge(),
                 TextColumn::make('country_code')->label('Country'),
                 TextColumn::make('chart_template')->placeholder('—'),
@@ -117,6 +124,21 @@ class CompanyResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+
+        if ($user !== null && method_exists($user, 'companies')) {
+            $query->whereIn(
+                $query->getModel()->getQualifiedKeyName(),
+                $user->companies()->select($query->getModel()->getQualifiedKeyName()),
+            );
+        }
+
+        return $query;
     }
 
     public static function getPages(): array

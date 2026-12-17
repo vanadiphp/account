@@ -109,13 +109,6 @@ class MoveResource extends Resource
             Notebook::make([
                 Tab::make('Invoice lines')->schema([
                     Section::make('Header')->schema([
-                        Select::make('company_id')
-                            ->relationship('company', 'name')
-                            ->required()
-                            ->searchable()
-                            ->preload()
-                            ->live()
-                            ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false),
                         Select::make('partner_id')
                             ->relationship('partner', 'name')
                             ->required()

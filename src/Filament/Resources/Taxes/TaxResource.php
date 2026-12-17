@@ -40,7 +40,6 @@ class TaxResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('company_id')->relationship('company', 'name')->required()->searchable()->preload(),
             TextInput::make('name')->required()->maxLength(255),
             Select::make('amount_type')
                 ->options(collect(TaxAmountType::cases())->mapWithKeys(fn ($c) => [$c->value => $c->name])->all())
