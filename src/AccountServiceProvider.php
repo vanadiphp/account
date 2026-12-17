@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Vanadi\Account;
 
+use Illuminate\Support\Facades\Event;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Vanadi\Account\Commands\InstallChartCommand;
 use Vanadi\Account\Support\ChartTemplateRegistry;
+use Vanadi\Account\Vanadi\AccountModule;
+use Vanadi\Filament\Events\RegisterVanadiModules;
 
 class AccountServiceProvider extends PackageServiceProvider
 {
@@ -37,5 +40,15 @@ class AccountServiceProvider extends PackageServiceProvider
 
             return $registry;
         });
+
+        // Listen during register so modules exist when PanelRegistry resolves.
+        if (class_exists(RegisterVanadiModules::class)) {
+            Event::listen(
+                RegisterVanadiModules::class,
+                function (RegisterVanadiModules $event): void {
+                    $event->registry->register(new AccountModule);
+                },
+            );
+        }
     }
 }
