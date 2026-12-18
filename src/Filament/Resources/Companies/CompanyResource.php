@@ -79,17 +79,17 @@ class CompanyResource extends Resource
                     ->preload(),
             ])->columns(2),
             Section::make('Kenya fiscal')
-                ->description('Taxpayer identity and default OSCU branch.')
+                ->description('Taxpayer identity and default OSCU branch. Prefer eTIMS → Company settings while working in the accounting panel.')
                 ->visible(fn (): bool => SchemaColumns::has(Company::class, 'kra_pin'))
                 ->schema([
                     TextInput::make('kra_pin')
                         ->label('KRA PIN')
                         ->maxLength(20)
-                        ->helperText('e.g. P000000000X'),
+                        ->helperText('Required before Sync from KRA. e.g. P000000000X'),
                     TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->maxLength(8)->default('00'),
                 ])->columns(2),
             Section::make('eTIMS device')
-                ->description('Filled by OSCU selectInitOsdcInfo — do not paste production CMC keys into git.')
+                ->description('Filled by OSCU selectInitOsdcInfo — use Init eTIMS device or eTIMS → Company settings. Do not paste production CMC keys into git.')
                 ->visible(fn (): bool => SchemaColumns::has(Company::class, 'etims_device_serial'))
                 ->schema([
                     TextInput::make('etims_device_serial')->label('Device serial')->maxLength(255),

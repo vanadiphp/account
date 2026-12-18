@@ -14,6 +14,7 @@ use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
 use Vanadi\Account\Models\Company;
 use Vanadi\Account\Services\ChartInstaller;
 use Vanadi\Account\Support\ChartTemplateRegistry;
+use Vanadi\Etims\Filament\Pages\EtimsSettings;
 use Vanadi\Etims\Services\DeviceInitService;
 
 class EditCompany extends EditRecord
@@ -60,6 +61,12 @@ class EditCompany extends EditRecord
                         Notification::make()->title('Init failed')->body($result->error)->danger()->send();
                     }
                 }),
+            Action::make('openEtimsSettings')
+                ->label('eTIMS settings')
+                ->icon('heroicon-o-qr-code')
+                ->color('gray')
+                ->visible(fn (): bool => class_exists(EtimsSettings::class))
+                ->url(fn (): string => EtimsSettings::getUrl()),
             DeleteAction::make(),
         ];
     }

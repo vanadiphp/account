@@ -12,6 +12,7 @@ use Vanadi\Account\Models\Product;
 use Vanadi\Account\Models\Tax;
 use Vanadi\Account\Support\CurrentCompany;
 use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Etims\Filament\Pages\EtimsSettings;
 use Vanadi\Etims\Models\EtimsSubmission;
 
 class AccountingHealthWidget extends StatsOverviewWidget
@@ -37,11 +38,18 @@ class AccountingHealthWidget extends StatsOverviewWidget
             ->color($company->chart_template ? 'success' : 'danger');
 
         if (SchemaColumns::has($company, 'kra_pin')) {
+            $etimsSettingsUrl = class_exists(EtimsSettings::class)
+                ? (fn (): string => EtimsSettings::getUrl())
+                : null;
+
             $stats[] = Stat::make('KRA PIN', filled($company->kra_pin) ? 'Set' : 'Missing')
-                ->color(filled($company->kra_pin) ? 'success' : 'danger');
+                ->color(filled($company->kra_pin) ? 'success' : 'danger')
+                ->url($etimsSettingsUrl)
+                ->description(filled($company->kra_pin) ? null : 'Open eTIMS company settings');
             $stats[] = Stat::make('CMC key', filled($company->etims_cmc_key) ? 'Ready' : 'Init device')
-                ->description(filled($company->etims_sdc_id) ? 'SDC '.$company->etims_sdc_id : null)
-                ->color(filled($company->etims_cmc_key) ? 'success' : 'warning');
+                ->description(filled($company->etims_sdc_id) ? 'SDC '.$company->etims_sdc_id : 'Open eTIMS company settings')
+                ->color(filled($company->etims_cmc_key) ? 'success' : 'warning')
+                ->url($etimsSettingsUrl);
         }
 
         if (SchemaColumns::has(Product::class, 'etims_item_cd')) {

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Vanadi\Account;
 
 use Filament\Contracts\Plugin;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
+use Filament\Support\Icons\Heroicon;
 use Vanadi\Account\Filament\Pages\SetupAccounting;
 use Vanadi\Account\Filament\Resources\Accounts\AccountResource;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
@@ -31,6 +33,9 @@ class AccountPlugin implements Plugin
     public function register(Panel $panel): void
     {
         $panel
+            ->navigationGroups([
+                NavigationGroup::make('Accounting')->icon(Heroicon::OutlinedBanknotes),
+            ])
             ->resources([
                 CompanyResource::class,
                 PartnerResource::class,

@@ -29,6 +29,21 @@ final class AccountModule
         return 'Accounting';
     }
 
+    public function description(): string
+    {
+        return 'Chart of accounts, journals, partners, products, and invoicing for each company.';
+    }
+
+    public function icon(): string
+    {
+        return 'heroicon-o-banknotes';
+    }
+
+    public function color(): string
+    {
+        return '#2563EB';
+    }
+
     /**
      * @return list<string>
      */
