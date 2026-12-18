@@ -12,6 +12,7 @@ use Vanadi\Account\Models\Company;
 use Vanadi\Account\Models\Partner;
 use Vanadi\Account\Models\Product;
 use Vanadi\Account\Services\InvoiceFactory;
+use Vanadi\Account\Support\CurrentCompany;
 
 class CreateMove extends CreateRecord
 {
@@ -35,7 +36,10 @@ class CreateMove extends CreateRecord
         $lines = $data['lines'] ?? [];
         unset($data['lines']);
 
-        $company = Company::query()->findOrFail($data['company_id']);
+        $company = CurrentCompany::get()
+            ?? (isset($data['company_id']) ? Company::query()->findOrFail($data['company_id']) : null)
+            ?? throw new \RuntimeException('No company tenant is set.');
+
         $partner = Partner::query()->findOrFail($data['partner_id']);
         $type = MoveType::from($data['move_type'] ?? MoveType::OutInvoice->value);
 

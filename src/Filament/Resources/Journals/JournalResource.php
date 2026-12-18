@@ -38,7 +38,6 @@ class JournalResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('company_id')->relationship('company', 'name')->required()->searchable()->preload(),
             TextInput::make('code')->required()->maxLength(16),
             TextInput::make('name')->required()->maxLength(255),
             Select::make('type')

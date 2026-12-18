@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Vanadi\Account\AccountPlugin;
 use Vanadi\Account\Enums\AccountType;
 use Vanadi\Account\Enums\DisplayType;
@@ -30,6 +31,7 @@ use Vanadi\Account\Support\Money;
 
 it('registers and boots the Filament account plugin', function (): void {
     $panel = Mockery::mock(Panel::class);
+    $panel->shouldReceive('navigationGroups')->once()->andReturnSelf();
     $panel->shouldReceive('resources')->once()->andReturnSelf();
     $panel->shouldReceive('pages')->once()->andReturnSelf();
     $panel->shouldReceive('widgets')->once()->andReturnSelf();
@@ -56,7 +58,10 @@ it('loads the company model graph after a generic chart install', function (): v
     app(ChartInstaller::class)->install($company, 'generic');
     $company->refresh();
 
-    expect($company->accounts)->not->toBeEmpty()
+    expect($company->getFilamentName())->toBe('Coverage Co')
+        ->and($company->slug)->toBe('coverage-co')
+        ->and($company->users())->toBeInstanceOf(BelongsToMany::class)
+        ->and($company->accounts)->not->toBeEmpty()
         ->and($company->journals)->not->toBeEmpty()
         ->and($company->taxes)->not->toBeEmpty()
         ->and($company->accountReceivable)->toBeInstanceOf(Account::class)

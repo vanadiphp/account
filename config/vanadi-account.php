@@ -30,4 +30,18 @@ return [
     'chart_templates' => [
         GenericChartTemplate::class,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Multi-company tenancy
+    |--------------------------------------------------------------------------
+    | Company is the Filament tenant. Hosts should use HasVanadiCompanies on
+    | their User model and register Panel::tenant(Company::class, 'slug').
+    */
+    'tenancy' => [
+        'enabled' => env('VANADI_ACCOUNT_TENANCY', true),
+    ],
+
+    // Resolved at runtime when null: config('auth.providers.users.model').
+    'user_model' => env('VANADI_ACCOUNT_USER_MODEL'),
 ];
