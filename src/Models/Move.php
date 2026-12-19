@@ -6,10 +6,13 @@ namespace Vanadi\Account\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Vanadi\Account\Enums\InvoiceStatus;
 use Vanadi\Account\Enums\MoveState;
 use Vanadi\Account\Enums\MoveType;
 use Vanadi\Account\Models\Concerns\HasVanadiTable;
+use Vanadi\Account\Support\Money;
 
 class Move extends Model
 {
@@ -86,6 +89,32 @@ class Move extends Model
         return $this->belongsTo(self::class, 'reversed_entry_id');
     }
 
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(self::class, 'reversed_entry_id');
+    }
+
+    public function payments(): BelongsToMany
+    {
+        $prefix = config('vanadi-account.table_prefix', 'vanadi_');
+
+        return $this->belongsToMany(Payment::class, $prefix.'payment_move')
+            ->withPivot('amount');
+    }
+
+    /**
+     * Chatter thread for this move. The chatter package is optional, so the
+     * return type stays open and the class is resolved only when it is installed.
+     */
+    public function chatter(): object
+    {
+        $thread = 'Coolsam\\Chatter\\Chatter\\ChatterThread';
+
+        abort_unless(class_exists($thread), 404);
+
+        return app($thread, ['record' => $this]);
+    }
+
     public function isDraft(): bool
     {
         return $this->state === MoveState::Draft;
@@ -94,5 +123,32 @@ class Move extends Model
     public function isPosted(): bool
     {
         return $this->state === MoveState::Posted;
+    }
+
+    /**
+     * Customer-facing status: draft, posted, partially paid, paid, or cancelled.
+     */
+    public function documentStatus(): InvoiceStatus
+    {
+        if ($this->state === MoveState::Cancel) {
+            return InvoiceStatus::Cancelled;
+        }
+
+        if ($this->state !== MoveState::Posted) {
+            return InvoiceStatus::Draft;
+        }
+
+        $residual = Money::of((string) $this->amount_residual);
+        $total = Money::of((string) $this->amount_total);
+
+        if (Money::isZero($residual)) {
+            return InvoiceStatus::Paid;
+        }
+
+        if (Money::compare($residual, $total) < 0) {
+            return InvoiceStatus::Partial;
+        }
+
+        return InvoiceStatus::Posted;
     }
 }

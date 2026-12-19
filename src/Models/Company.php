@@ -11,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Str;
+use Vanadi\Account\Enums\InvoiceLayout;
 use Vanadi\Account\Models\Concerns\HasVanadiTable;
+use Vanadi\Account\Support\DocumentLayoutSettings;
 use Vanadi\Account\Support\SchemaColumns;
 
 class Company extends Model implements HasName
@@ -30,6 +32,18 @@ class Company extends Model implements HasName
         'account_payable_id',
         'income_account_id',
         'expense_account_id',
+        'invoice_layout',
+        'primary_color',
+        'secondary_color',
+        'report_font',
+        'report_header',
+        'report_footer',
+        'company_details',
+        'logo_path',
+        'logo_width',
+        'logo_height',
+        'layout_background',
+        'layout_background_image',
         'kra_pin',
         'etims_branch_id',
         'etims_device_serial',
@@ -138,6 +152,19 @@ class Company extends Model implements HasName
     public function defaultPurchaseTax(): BelongsTo
     {
         return $this->belongsTo(Tax::class, 'default_purchase_tax_id');
+    }
+
+    /**
+     * External report layout used by every printed document for this company.
+     */
+    public function documentLayout(): InvoiceLayout
+    {
+        return InvoiceLayout::resolve($this->getAttributes()['invoice_layout'] ?? null);
+    }
+
+    public function documentSettings(): DocumentLayoutSettings
+    {
+        return DocumentLayoutSettings::fromCompany($this);
     }
 
     public static function uniqueSlugFromName(string $name): string

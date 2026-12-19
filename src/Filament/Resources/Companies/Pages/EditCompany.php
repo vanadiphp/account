@@ -10,6 +10,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Vanadi\Account\Filament\Pages\ConfigureDocumentLayout;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
 use Vanadi\Account\Models\Company;
 use Vanadi\Account\Services\ChartInstaller;
@@ -24,6 +25,10 @@ class EditCompany extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('configureDocumentLayout')
+                ->label('Configure document layout')
+                ->icon('heroicon-o-swatch')
+                ->url(fn (Company $record): string => ConfigureDocumentLayout::urlFor($record)),
             Action::make('installChart')
                 ->label('Install chart')
                 ->icon('heroicon-o-book-open')

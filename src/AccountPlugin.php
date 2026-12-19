@@ -8,11 +8,13 @@ use Filament\Contracts\Plugin;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
+use Vanadi\Account\Filament\Pages\ConfigureDocumentLayout;
+use Vanadi\Account\Filament\Pages\PreviewDocumentLayout;
 use Vanadi\Account\Filament\Pages\SetupAccounting;
 use Vanadi\Account\Filament\Resources\Accounts\AccountResource;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
 use Vanadi\Account\Filament\Resources\Journals\JournalResource;
-use Vanadi\Account\Filament\Resources\Moves\MoveResource;
+use Vanadi\Account\Filament\Resources\Moves\MovePages;
 use Vanadi\Account\Filament\Resources\Partners\PartnerResource;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Filament\Resources\Taxes\TaxResource;
@@ -32,6 +34,18 @@ class AccountPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
+        if (class_exists(\Coolsam\Chatter\ChatterPlugin::class)) {
+            $panel->plugin(\Coolsam\Chatter\ChatterPlugin::make());
+        }
+
+        if (class_exists(\Coolsam\FormShell\FormShellPlugin::class)) {
+            $panel->plugin(\Coolsam\FormShell\FormShellPlugin::make());
+        }
+
+        if (class_exists(\Coolsam\FlexibleModal\FlexibleModalPlugin::class)) {
+            $panel->plugin(\Coolsam\FlexibleModal\FlexibleModalPlugin::make());
+        }
+
         $panel
             ->navigationGroups([
                 NavigationGroup::make('Accounting')->icon(Heroicon::OutlinedBanknotes),
@@ -40,12 +54,14 @@ class AccountPlugin implements Plugin
                 CompanyResource::class,
                 PartnerResource::class,
                 ProductResource::class,
-                MoveResource::class,
+                MovePages::resource(),
                 JournalResource::class,
                 TaxResource::class,
                 AccountResource::class,
             ])
             ->pages([
+                ConfigureDocumentLayout::class,
+                PreviewDocumentLayout::class,
                 SetupAccounting::class,
             ])
             ->widgets([

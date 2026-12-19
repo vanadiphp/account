@@ -20,6 +20,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 use Vanadi\Account\Enums\TaxAmountType;
+use Vanadi\Account\Filament\Forms\CompanySelect;
 use Vanadi\Account\Filament\Resources\Taxes\Pages\CreateTax;
 use Vanadi\Account\Filament\Resources\Taxes\Pages\EditTax;
 use Vanadi\Account\Filament\Resources\Taxes\Pages\ListTaxes;
@@ -52,8 +53,8 @@ class TaxResource extends Resource
                 'none' => 'None',
             ])->required()->default('sale'),
             TextInput::make('external_code')->label('eTIMS taxTyCd')->maxLength(8),
-            Select::make('invoice_account_id')->relationship('invoiceAccount', 'name')->searchable()->preload(),
-            Select::make('refund_account_id')->relationship('refundAccount', 'name')->searchable()->preload(),
+            CompanySelect::account('invoice_account_id', 'invoiceAccount'),
+            CompanySelect::account('refund_account_id', 'refundAccount'),
             Toggle::make('price_include')->default(false),
             Toggle::make('active')->default(true),
         ]);
