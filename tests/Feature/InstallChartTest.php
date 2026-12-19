@@ -34,6 +34,22 @@ it('installs accounts journals and taxes from generic chart template', function 
         ->and($company->country_code)->toBe('XX');
 });
 
+it('reinstalls the generic chart without duplicating accounts or journals', function (): void {
+    $company = Company::query()->create(['name' => 'Again', 'currency' => 'USD']);
+
+    app(ChartInstaller::class)->install($company, 'generic');
+    $accounts = Account::query()->where('company_id', $company->id)->count();
+    $journals = Journal::query()->where('company_id', $company->id)->count();
+    $taxes = Tax::query()->where('company_id', $company->id)->count();
+
+    app(ChartInstaller::class)->install($company->fresh(), 'generic');
+
+    expect(Account::query()->where('company_id', $company->id)->count())->toBe($accounts)
+        ->and(Journal::query()->where('company_id', $company->id)->count())->toBe($journals)
+        ->and(Tax::query()->where('company_id', $company->id)->count())->toBe($taxes)
+        ->and($company->fresh()->chart_template)->toBe('generic');
+});
+
 it('throws when installForCountry has no matching template', function (): void {
     $company = Company::query()->create(['name' => 'Orphan', 'currency' => 'USD']);
 

@@ -21,31 +21,37 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use UnitEnum;
+use Vanadi\Account\Enums\InvoiceStatus;
 use Vanadi\Account\Enums\MoveState;
 use Vanadi\Account\Enums\MoveType;
-use Vanadi\Account\Filament\Resources\Moves\Pages\CreateMove;
-use Vanadi\Account\Filament\Resources\Moves\Pages\EditMove;
+use Vanadi\Account\Filament\Forms\CompanySelect;
 use Vanadi\Account\Filament\Resources\Moves\Pages\ListMoves;
 use Vanadi\Account\Filament\Resources\Moves\Pages\PrintMove;
 use Vanadi\Account\Filament\Resources\Moves\RelationManagers\LinesRelationManager;
 use Vanadi\Account\Models\Move;
-use Vanadi\Account\Models\Product;
+use Vanadi\Account\Models\MoveLine;
+use Vanadi\Account\Services\InvoiceLinePreview;
+use Vanadi\Account\Support\CurrentCompany;
+use Vanadi\Account\Support\Money;
 use Vanadi\Account\Support\SchemaColumns;
 
 class MoveResource extends Resource
 {
     protected static ?string $model = Move::class;
+
+    protected static ?string $slug = 'moves';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
@@ -59,6 +65,11 @@ class MoveResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    public static function isLocked(?Move $record): bool
+    {
+        return $record instanceof Move && $record->exists && ! $record->isDraft();
+    }
+
     public static function grid(Grid $grid): Grid
     {
         return $grid
@@ -71,18 +82,14 @@ class MoveResource extends Resource
                     MoveType::InRefund->value => 'Vendor refund',
                     MoveType::Entry->value => 'Entry',
                 ]),
-                BadgeColumn::make('state')->options([
-                    MoveState::Draft->value => 'Draft',
-                    MoveState::Posted->value => 'Posted',
-                    MoveState::Cancel->value => 'Cancelled',
-                ])->colors([
-                    MoveState::Draft->value => 'warning',
-                    MoveState::Posted->value => 'success',
-                    MoveState::Cancel->value => 'danger',
-                ]),
+                BadgeColumn::make('document_status')
+                    ->label('Status')
+                    ->getStateUsing(fn (Move $record): string => $record->documentStatus()->value)
+                    ->options(InvoiceStatus::options())
+                    ->colors(InvoiceStatus::colors()),
                 BelongsToColumn::make('partner')->searchable()->sortable(),
-                MoneyColumn::make('amount_total')->currency('KES')->sortable(),
-                MoneyColumn::make('amount_residual')->currency('KES')->sortable()->optional(),
+                MoneyColumn::make('amount_total')->currency(static::moneyCurrency())->sortable(),
+                MoneyColumn::make('amount_residual')->currency(static::moneyCurrency())->sortable()->optional(),
                 GridTextColumn::make('etims_state')->label('eTIMS')->optional(),
                 DateColumn::make('invoice_date')->sortable(),
             ])
@@ -94,116 +101,143 @@ class MoveResource extends Resource
      */
     public static function lineGridColumns(): array
     {
+        $currency = static::moneyCurrency();
+
         return [
-            BelongsToColumn::make('product')->searchable()->required(),
+            BelongsToColumn::make('product')->label('Product')->searchable()->required()->width(200),
             GridTextColumn::make('name')->label('Description'),
-            NumberColumn::make('quantity')->decimals(2)->default(1)->minValue(0),
-            NumberColumn::make('price_unit')->label('Unit price')->decimals(2)->default(0),
-            NumberColumn::make('discount')->decimals(2)->default(0)->optional(hidden: true),
+            NumberColumn::make('quantity')->decimals(2)->default(1)->minValue(0)->width(96),
+            NumberColumn::make('price_unit')->label('Unit price')->decimals(2)->default(0)->width(120),
+            NumberColumn::make('discount')->label('Disc. %')->decimals(2)->default(0)->width(88),
+            MoneyColumn::make('price_total')
+                ->label('Total')
+                ->currency($currency)
+                ->width(128)
+                ->sum()
+                ->getStateUsing(function (MoveLine $record, mixed $livewire): string {
+                    $preview = app(InvoiceLinePreview::class);
+
+                    return $preview->total($record, $preview->typeFrom($livewire));
+                }),
         ];
     }
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
+            View::make('vanadi-account::invoice-editor')
+                ->columnSpanFull()
+                ->viewData(fn (?Move $record): array => [
+                    'move' => $record instanceof Move && $record->exists ? $record : null,
+                ]),
+            Section::make()->schema([
+                CompanySelect::partner()
+                    ->label(function (Get $get, ?Move $record): string {
+                        $type = $record?->move_type ?? MoveType::tryFrom((string) $get('move_type'));
+
+                        return in_array($type, [MoveType::InInvoice, MoveType::InRefund], true)
+                            ? 'Vendor'
+                            : 'Customer';
+                    })
+                    ->required()
+                    ->disabled(fn (?Move $record): bool => static::isLocked($record)),
+                DatePicker::make('invoice_date')->label('Invoice date')->default(now())
+                    ->disabled(fn (?Move $record): bool => static::isLocked($record)),
+                DatePicker::make('invoice_date_due')->label('Due date')
+                    ->disabled(fn (?Move $record): bool => static::isLocked($record)),
+                CompanySelect::journal()
+                    ->disabled(fn (?Move $record): bool => static::isLocked($record)),
+                Select::make('move_type')
+                    ->label('Type')
+                    ->options([
+                        MoveType::OutInvoice->value => 'Customer invoice',
+                        MoveType::OutRefund->value => 'Credit note',
+                        MoveType::InInvoice->value => 'Vendor bill',
+                        MoveType::InRefund->value => 'Vendor refund',
+                        MoveType::Entry->value => 'Journal entry',
+                    ])
+                    ->required()
+                    ->default(MoveType::OutInvoice->value)
+                    ->disabled(fn (?Move $record): bool => static::isLocked($record)),
+            ])->columns(['default' => 1, 'md' => 2]),
             Notebook::make([
                 Tab::make('Invoice lines')->schema([
-                    Section::make('Header')->schema([
-                        Select::make('partner_id')
-                            ->relationship('partner', 'name')
-                            ->required()
-                            ->searchable()
-                            ->preload()
-                            ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false),
-                        Select::make('move_type')
-                            ->options([
-                                MoveType::OutInvoice->value => 'Customer invoice',
-                                MoveType::OutRefund->value => 'Credit note',
-                                MoveType::InInvoice->value => 'Vendor bill',
-                                MoveType::InRefund->value => 'Vendor refund',
-                                MoveType::Entry->value => 'Journal entry',
-                            ])
-                            ->required()
-                            ->default(MoveType::OutInvoice->value)
-                            ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false),
-                        DatePicker::make('date')->required()->default(now()),
-                        DatePicker::make('invoice_date')->default(now()),
-                        TextInput::make('ref')->maxLength(255),
-                        TextInput::make('name')->disabled()->dehydrated(false),
-                        TextInput::make('state')->disabled()->dehydrated(false),
-                    ])->columns(2),
-                    GridField::make('invoiceLines')
-                        ->label('Lines')
-                        ->relationship()
-                        ->reorderable('sequence')
-                        ->addable()
-                        ->deletable()
-                        ->minimumRows(1)
-                        ->visibleOn('edit')
-                        ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false)
-                        ->gridColumns(static::lineGridColumns()),
-                    Section::make('Lines')
-                        ->visibleOn('create')
+                    static::lineGrid('create'),
+                    static::lineGrid('edit'),
+                    Section::make('Totals')
+                        ->visible(fn (?Move $record): bool => $record?->isPosted() ?? false)
                         ->schema([
-                            Repeater::make('lines')
-                                ->schema([
-                                    Select::make('product_id')
-                                        ->label('Product')
-                                        ->options(fn (): array => Product::query()->orderBy('name')->pluck('name', 'id')->all())
-                                        ->searchable()
-                                        ->required(),
-                                    TextInput::make('quantity')->numeric()->required()->default(1),
-                                    TextInput::make('price_unit')->numeric()->required()->default(0),
-                                ])
-                                ->columns(3)
-                                ->minItems(1)
-                                ->defaultItems(1)
-                                ->required(),
+                            static::moneyTotalInput('amount_untaxed', 'Untaxed'),
+                            static::moneyTotalInput('amount_tax', 'Tax'),
+                            static::moneyTotalInput('amount_total', 'Total'),
+                            static::moneyTotalInput('amount_residual', 'Amount due'),
+                        ])->columns(4),
+                ]),
+                Tab::make('Journal items')->schema([
+                    View::make('vanadi-account::invoice-journal-items')
+                        ->columnSpanFull()
+                        ->viewData(fn (?Move $record): array => [
+                            'move' => $record instanceof Move && $record->exists
+                                ? $record->loadMissing(['lines.account'])
+                                : null,
                         ]),
                 ]),
                 Tab::make('Other info')->schema([
-                    Section::make('Totals')->schema([
-                        TextInput::make('amount_untaxed')->disabled()->dehydrated(false),
-                        TextInput::make('amount_tax')->disabled()->dehydrated(false),
-                        TextInput::make('amount_total')->disabled()->dehydrated(false),
-                        TextInput::make('amount_residual')->disabled()->dehydrated(false),
-                    ])->columns(4)->visibleOn('edit'),
-                    Section::make('References')->schema([
-                        TextInput::make('ref')->maxLength(255)
-                            ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false),
-                        DatePicker::make('invoice_date_due')->label('Due date')
-                            ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false),
-                    ])->columns(2),
-                ]),
-                Tab::make('Accounting')->schema([
                     Section::make()->schema([
-                        Select::make('journal_id')
-                            ->relationship('journal', 'name')
-                            ->searchable()
-                            ->preload()
-                            ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false),
+                        DatePicker::make('date')->label('Accounting date')->required()->default(now())
+                            ->disabled(fn (?Move $record): bool => static::isLocked($record)),
+                        TextInput::make('ref')->label('Reference')->maxLength(255)
+                            ->disabled(fn (?Move $record): bool => static::isLocked($record)),
                         TextInput::make('currency')->disabled()->dehydrated(false),
                         TextInput::make('name')->label('Number')->disabled()->dehydrated(false),
                         TextInput::make('state')->disabled()->dehydrated(false),
                         DatePicker::make('posted_at')->disabled()->dehydrated(false),
+                        TextInput::make('etims_state')->disabled()->dehydrated(false)
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_invc_no')->label('Invc #')->disabled()->dehydrated(false)
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_org_invc_no')->label('Original invc #')->disabled()->dehydrated(false)
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_refund_reason')->label('Refund reason')->maxLength(8)
+                            ->disabled(fn (?Move $record): bool => static::isLocked($record))
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_cu_invoice_no')->label('CU invoice')->disabled()->dehydrated(false)
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_receipt_no')->label('Receipt #')->disabled()->dehydrated(false)
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_signature')->disabled()->dehydrated(false)->columnSpanFull()
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_qr')->label('QR URL')->disabled()->dehydrated(false)->columnSpanFull()
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                        TextInput::make('etims_last_error')->label('Last error')->disabled()->dehydrated(false)->columnSpanFull()
+                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
                     ])->columns(2),
                 ]),
-                Tab::make('eTIMS')->schema([
-                    Section::make()->schema([
-                        TextInput::make('etims_state')->disabled()->dehydrated(false),
-                        TextInput::make('etims_invc_no')->label('Invc #')->disabled()->dehydrated(false),
-                        TextInput::make('etims_org_invc_no')->label('Original invc #')->disabled()->dehydrated(false),
-                        TextInput::make('etims_refund_reason')->label('Refund reason')->maxLength(8)
-                            ->disabled(fn (?Move $record): bool => $record?->isPosted() ?? false),
-                        TextInput::make('etims_cu_invoice_no')->label('CU invoice')->disabled()->dehydrated(false),
-                        TextInput::make('etims_receipt_no')->label('Receipt #')->disabled()->dehydrated(false),
-                        TextInput::make('etims_signature')->disabled()->dehydrated(false)->columnSpanFull(),
-                        TextInput::make('etims_qr')->label('QR URL')->disabled()->dehydrated(false)->columnSpanFull(),
-                        TextInput::make('etims_last_error')->label('Last error')->disabled()->dehydrated(false)->columnSpanFull(),
-                    ])->columns(2),
-                ])->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
             ]),
         ]);
+    }
+
+    public static function lineGrid(string $operation): GridField
+    {
+        $field = GridField::make($operation === 'create' ? 'lines' : 'invoiceLines')
+            ->label('Invoice lines')
+            ->helperText('Totals include each product’s tax and update when you finish a line.')
+            ->reorderable('sequence')
+            ->addable()
+            ->deletable()
+            ->minimumRows(3)
+            ->autosave()
+            ->visibleOn($operation)
+            ->columnSpanFull()
+            ->gridColumns(static::lineGridColumns());
+
+        if ($operation === 'create') {
+            return $field->lineModel(MoveLine::class);
+        }
+
+        return $field
+            ->relationship()
+            ->disabled(fn (?Move $record): bool => static::isLocked($record));
     }
 
     public static function table(Table $table): Table
@@ -212,11 +246,21 @@ class MoveResource extends Resource
             ->columns([
                 TextColumn::make('name')->searchable()->placeholder('Draft')->weight('medium'),
                 TextColumn::make('move_type')->badge(),
-                TextColumn::make('state')->badge()->color(fn (MoveState $state): string => match ($state) {
-                    MoveState::Posted => 'success',
-                    MoveState::Cancel => 'danger',
-                    default => 'warning',
-                }),
+                TextColumn::make('document_status')
+                    ->label('Status')
+                    ->badge()
+                    ->state(fn (Move $record): string => $record->documentStatus()->value)
+                    ->formatStateUsing(fn (Move $record): string => $record->documentStatus()->label())
+                    ->color(fn (Move $record): string => $record->documentStatus()->color()),
+                TextColumn::make('state')
+                    ->label('Ledger')
+                    ->badge()
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->color(fn (MoveState $state): string => match ($state) {
+                        MoveState::Posted => 'success',
+                        MoveState::Cancel => 'danger',
+                        default => 'warning',
+                    }),
                 TextColumn::make('partner.name')->searchable(),
                 TextColumn::make('amount_total')->numeric(decimalPlaces: 2)->sortable(),
                 TextColumn::make('amount_residual')->numeric(decimalPlaces: 2)->toggleable(),
@@ -252,11 +296,30 @@ class MoveResource extends Resource
 
     public static function getPages(): array
     {
+        $create = MovePages::createPage();
+        $edit = MovePages::editPage();
+
         return [
             'index' => ListMoves::route('/'),
-            'create' => CreateMove::route('/create'),
-            'edit' => EditMove::route('/{record}/edit'),
+            'create' => $create::route('/create'),
+            'edit' => $edit::route('/{record}/edit'),
             'print' => PrintMove::route('/{record}/print'),
         ];
+    }
+
+    protected static function moneyTotalInput(string $name, string $label): TextInput
+    {
+        return TextInput::make($name)
+            ->label($label)
+            ->disabled()
+            ->dehydrated(false)
+            ->formatStateUsing(fn (mixed $state): ?string => filled($state) ? Money::round((string) $state) : null);
+    }
+
+    protected static function moneyCurrency(): string
+    {
+        $currency = CurrentCompany::get()?->currency;
+
+        return filled($currency) ? strtoupper((string) $currency) : 'KES';
     }
 }

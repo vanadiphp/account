@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Vanadi\Account\Filament\Resources\Companies;
 
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -19,6 +20,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
+use Vanadi\Account\Enums\InvoiceLayout;
+use Vanadi\Account\Filament\Forms\CompanySelect;
+use Vanadi\Account\Filament\Pages\ConfigureDocumentLayout;
 use Vanadi\Account\Filament\Resources\Companies\Pages\CreateCompany;
 use Vanadi\Account\Filament\Resources\Companies\Pages\EditCompany;
 use Vanadi\Account\Filament\Resources\Companies\Pages\ListCompanies;
@@ -53,31 +57,23 @@ class CompanyResource extends Resource
                     ->helperText('Use Install chart or the Setup wizard.'),
             ])->columns(2),
             Section::make('Accounting defaults')->schema([
-                Select::make('default_sale_tax_id')
-                    ->relationship('defaultSaleTax', 'name')
-                    ->searchable()
-                    ->preload(),
-                Select::make('default_purchase_tax_id')
-                    ->relationship('defaultPurchaseTax', 'name')
-                    ->searchable()
-                    ->preload(),
-                Select::make('income_account_id')
-                    ->relationship('incomeAccount', 'name')
-                    ->searchable()
-                    ->preload(),
-                Select::make('expense_account_id')
-                    ->relationship('expenseAccount', 'name')
-                    ->searchable()
-                    ->preload(),
-                Select::make('account_receivable_id')
-                    ->relationship('accountReceivable', 'name')
-                    ->searchable()
-                    ->preload(),
-                Select::make('account_payable_id')
-                    ->relationship('accountPayable', 'name')
-                    ->searchable()
-                    ->preload(),
+                CompanySelect::tax('default_sale_tax_id', 'defaultSaleTax')->label('Default sale tax'),
+                CompanySelect::tax('default_purchase_tax_id', 'defaultPurchaseTax')->label('Default purchase tax'),
+                CompanySelect::account('income_account_id', 'incomeAccount')->label('Income account'),
+                CompanySelect::account('expense_account_id', 'expenseAccount')->label('Expense account'),
+                CompanySelect::account('account_receivable_id', 'accountReceivable')->label('Receivable account'),
+                CompanySelect::account('account_payable_id', 'accountPayable')->label('Payable account'),
             ])->columns(2),
+            Section::make('Document layout')
+                ->description('One external layout for every report of this company: invoices, credit notes, and bills. Colors, font, logo, and the preview live under Document Layout.')
+                ->visible(fn (): bool => SchemaColumns::has(Company::class, 'invoice_layout'))
+                ->schema([
+                    Placeholder::make('document_layout_summary')
+                        ->label('Layout')
+                        ->content(fn (?Company $record): string => $record === null
+                            ? InvoiceLayout::Light->label()
+                            : $record->documentLayout()->label().' · '.$record->documentSettings()->primaryColor),
+                ]),
             Section::make('Kenya fiscal')
                 ->description('Taxpayer identity and default OSCU branch. Prefer eTIMS → Company settings while working in the accounting panel.')
                 ->visible(fn (): bool => SchemaColumns::has(Company::class, 'kra_pin'))
@@ -108,6 +104,12 @@ class CompanyResource extends Resource
                 TextColumn::make('currency')->badge(),
                 TextColumn::make('country_code')->label('Country'),
                 TextColumn::make('chart_template')->placeholder('—'),
+                TextColumn::make('invoice_layout')
+                    ->label('Layout')
+                    ->badge()
+                    ->formatStateUsing(fn (mixed $state): string => InvoiceLayout::resolve($state)->label())
+                    ->toggleable()
+                    ->visible(fn (): bool => SchemaColumns::has(Company::class, 'invoice_layout')),
                 TextColumn::make('kra_pin')
                     ->label('PIN')
                     ->toggleable()
@@ -116,6 +118,11 @@ class CompanyResource extends Resource
             ])
             ->defaultSort('name')
             ->recordActions([
+                Action::make('documentLayout')
+                    ->label('Document layout')
+                    ->icon('heroicon-o-swatch')
+                    ->url(fn (Company $record): string => ConfigureDocumentLayout::urlFor($record))
+                    ->visible(fn (): bool => SchemaColumns::has(Company::class, 'invoice_layout')),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

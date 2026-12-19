@@ -18,6 +18,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 use Vanadi\Account\Enums\JournalType;
+use Vanadi\Account\Filament\Forms\CompanySelect;
 use Vanadi\Account\Filament\Resources\Journals\Pages\CreateJournal;
 use Vanadi\Account\Filament\Resources\Journals\Pages\EditJournal;
 use Vanadi\Account\Filament\Resources\Journals\Pages\ListJournals;
@@ -43,10 +44,7 @@ class JournalResource extends Resource
             Select::make('type')
                 ->options(collect(JournalType::cases())->mapWithKeys(fn ($c) => [$c->value => $c->name])->all())
                 ->required(),
-            Select::make('default_account_id')
-                ->relationship('defaultAccount', 'name')
-                ->searchable()
-                ->preload(),
+            CompanySelect::account('default_account_id', 'defaultAccount'),
             TextInput::make('sequence_prefix')->maxLength(32),
             TextInput::make('sequence_next')->numeric()->default(1)->required(),
         ]);

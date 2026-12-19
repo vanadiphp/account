@@ -20,7 +20,7 @@ use Vanadi\Account\Models\Tax;
 final class InvoiceFactory
 {
     /**
-     * @param  list<array{product: Product, quantity?: float|string, price_unit?: float|string, discount?: float|string, taxes?: list<Tax>}>  $lines
+     * @param  list<array{product: Product, quantity?: float|string, price_unit?: float|string, discount?: float|string, name?: string|null, taxes?: list<Tax>}>  $lines
      */
     public function draft(
         Company $company,
@@ -58,7 +58,7 @@ final class InvoiceFactory
                 'product_id' => $product->id,
                 'partner_id' => $partner->id,
                 'display_type' => DisplayType::Product,
-                'name' => $product->name,
+                'name' => filled($row['name'] ?? null) ? (string) $row['name'] : $product->name,
                 'quantity' => $row['quantity'] ?? 1,
                 'price_unit' => $row['price_unit'] ?? ($isPurchase ? $product->standard_price : $product->list_price),
                 'discount' => $row['discount'] ?? 0,

@@ -10,10 +10,13 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Vanadi\Account\Enums\MoveType;
+use Vanadi\Account\Filament\Resources\Moves\MovePages;
 use Vanadi\Account\Filament\Resources\Moves\MoveResource;
+use Vanadi\Account\Filament\Resources\Moves\Pages\Concerns\BelongsToMoveResource;
 
 class ListMoves extends ListRecords
 {
+    use BelongsToMoveResource;
     use HasGridListing;
 
     protected static string $resource = MoveResource::class;
@@ -28,16 +31,16 @@ class ListMoves extends ListRecords
         return [
             CreateAction::make()
                 ->label('New invoice')
-                ->url(MoveResource::getUrl('create').'?move_type='.MoveType::OutInvoice->value),
+                ->url(MovePages::url('create').'?move_type='.MoveType::OutInvoice->value),
             Action::make('newVendorBill')
                 ->label('New vendor bill')
                 ->icon('heroicon-o-document-plus')
-                ->url(MoveResource::getUrl('create').'?move_type='.MoveType::InInvoice->value),
+                ->url(MovePages::url('create').'?move_type='.MoveType::InInvoice->value),
             Action::make('newCreditNote')
                 ->label('New credit note')
                 ->icon('heroicon-o-arrow-uturn-left')
                 ->color('gray')
-                ->url(MoveResource::getUrl('create').'?move_type='.MoveType::OutRefund->value),
+                ->url(MovePages::url('create').'?move_type='.MoveType::OutRefund->value),
         ];
     }
 }

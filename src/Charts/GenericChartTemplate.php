@@ -44,73 +44,18 @@ final class GenericChartTemplate implements ChartTemplate
         $income = $this->account($company, '4000', 'Product Sales', AccountType::Income);
         $expense = $this->account($company, '5000', 'Expenses', AccountType::Expense);
 
-        $group = TaxGroup::query()->create([
+        $group = TaxGroup::query()->firstOrCreate([
             'company_id' => $company->id,
             'name' => 'VAT',
         ]);
 
-        $saleTax = Tax::query()->create([
-            'company_id' => $company->id,
-            'tax_group_id' => $group->id,
-            'name' => 'VAT 16%',
-            'amount_type' => TaxAmountType::Percent,
-            'amount' => '16',
-            'price_include' => false,
-            'type_tax_use' => 'sale',
-            'invoice_account_id' => $taxReceived->id,
-            'refund_account_id' => $taxReceived->id,
-            'external_code' => 'A',
-        ]);
+        $saleTax = $this->tax($company, $group, 'VAT 16%', '16', 'sale', 'A', $taxReceived);
+        $purchaseTax = $this->tax($company, $group, 'VAT 16% Purchase', '16', 'purchase', 'A', $taxReceived);
 
-        $purchaseTax = Tax::query()->create([
-            'company_id' => $company->id,
-            'tax_group_id' => $group->id,
-            'name' => 'VAT 16% Purchase',
-            'amount_type' => TaxAmountType::Percent,
-            'amount' => '16',
-            'price_include' => false,
-            'type_tax_use' => 'purchase',
-            'invoice_account_id' => $taxReceived->id,
-            'refund_account_id' => $taxReceived->id,
-            'external_code' => 'A',
-        ]);
-
-        Journal::query()->create([
-            'company_id' => $company->id,
-            'code' => 'INV',
-            'name' => 'Customer Invoices',
-            'type' => JournalType::Sale,
-            'sequence_prefix' => 'INV/',
-            'sequence_next' => 1,
-        ]);
-
-        Journal::query()->create([
-            'company_id' => $company->id,
-            'code' => 'BILL',
-            'name' => 'Vendor Bills',
-            'type' => JournalType::Purchase,
-            'sequence_prefix' => 'BILL/',
-            'sequence_next' => 1,
-        ]);
-
-        Journal::query()->create([
-            'company_id' => $company->id,
-            'code' => 'BNK',
-            'name' => 'Bank',
-            'type' => JournalType::Bank,
-            'default_account_id' => $bank->id,
-            'sequence_prefix' => 'BNK/',
-            'sequence_next' => 1,
-        ]);
-
-        Journal::query()->create([
-            'company_id' => $company->id,
-            'code' => 'MISC',
-            'name' => 'Miscellaneous',
-            'type' => JournalType::General,
-            'sequence_prefix' => 'MISC/',
-            'sequence_next' => 1,
-        ]);
+        $this->journal($company, 'INV', 'Customer Invoices', JournalType::Sale, 'INV/');
+        $this->journal($company, 'BILL', 'Vendor Bills', JournalType::Purchase, 'BILL/');
+        $this->journal($company, 'BNK', 'Bank', JournalType::Bank, 'BNK/', $bank);
+        $this->journal($company, 'MISC', 'Miscellaneous', JournalType::General, 'MISC/');
 
         $company->forceFill([
             'account_receivable_id' => $receivable->id,
@@ -130,12 +75,72 @@ final class GenericChartTemplate implements ChartTemplate
         AccountType $type,
         bool $reconcile = false,
     ): Account {
-        return Account::query()->create([
-            'company_id' => $company->id,
-            'code' => $code,
-            'name' => $name,
-            'account_type' => $type,
-            'reconcile' => $reconcile,
-        ]);
+        return Account::query()->firstOrCreate(
+            [
+                'company_id' => $company->id,
+                'code' => $code,
+            ],
+            [
+                'name' => $name,
+                'account_type' => $type,
+                'reconcile' => $reconcile,
+            ],
+        );
+    }
+
+    private function journal(
+        Company $company,
+        string $code,
+        string $name,
+        JournalType $type,
+        string $prefix,
+        ?Account $defaultAccount = null,
+    ): Journal {
+        $journal = Journal::query()->firstOrCreate(
+            [
+                'company_id' => $company->id,
+                'code' => $code,
+            ],
+            [
+                'name' => $name,
+                'type' => $type,
+                'default_account_id' => $defaultAccount?->id,
+                'sequence_prefix' => $prefix,
+                'sequence_next' => 1,
+            ],
+        );
+
+        if ($defaultAccount !== null && $journal->default_account_id === null) {
+            $journal->forceFill(['default_account_id' => $defaultAccount->id])->save();
+        }
+
+        return $journal;
+    }
+
+    private function tax(
+        Company $company,
+        TaxGroup $group,
+        string $name,
+        string $rate,
+        string $use,
+        string $externalCode,
+        Account $account,
+    ): Tax {
+        return Tax::query()->firstOrCreate(
+            [
+                'company_id' => $company->id,
+                'name' => $name,
+                'type_tax_use' => $use,
+            ],
+            [
+                'tax_group_id' => $group->id,
+                'amount_type' => TaxAmountType::Percent,
+                'amount' => $rate,
+                'price_include' => false,
+                'invoice_account_id' => $account->id,
+                'refund_account_id' => $account->id,
+                'external_code' => $externalCode,
+            ],
+        );
     }
 }

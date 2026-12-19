@@ -9,7 +9,6 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -20,6 +19,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
+use Vanadi\Account\Filament\Forms\CompanySelect;
 use Vanadi\Account\Filament\Resources\Products\Pages\CreateProduct;
 use Vanadi\Account\Filament\Resources\Products\Pages\EditProduct;
 use Vanadi\Account\Filament\Resources\Products\Pages\ListProducts;
@@ -55,10 +55,10 @@ class ProductResource extends Resource
                 TextInput::make('default_code')->label('SKU')->maxLength(64),
                 TextInput::make('list_price')->numeric()->required()->default(0),
                 TextInput::make('standard_price')->numeric()->default(0),
-                Select::make('sale_tax_id')->relationship('saleTax', 'name')->searchable()->preload(),
-                Select::make('purchase_tax_id')->relationship('purchaseTax', 'name')->searchable()->preload(),
-                Select::make('income_account_id')->relationship('incomeAccount', 'name')->searchable()->preload(),
-                Select::make('expense_account_id')->relationship('expenseAccount', 'name')->searchable()->preload(),
+                CompanySelect::tax('sale_tax_id', 'saleTax'),
+                CompanySelect::tax('purchase_tax_id', 'purchaseTax'),
+                CompanySelect::account('income_account_id', 'incomeAccount'),
+                CompanySelect::account('expense_account_id', 'expenseAccount'),
                 Toggle::make('active')->default(true),
             ])->columns(2),
             Section::make('Kenya / eTIMS item')

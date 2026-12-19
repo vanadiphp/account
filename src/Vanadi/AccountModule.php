@@ -8,7 +8,7 @@ use Vanadi\Account\AccountPlugin;
 use Vanadi\Account\Filament\Resources\Accounts\AccountResource;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
 use Vanadi\Account\Filament\Resources\Journals\JournalResource;
-use Vanadi\Account\Filament\Resources\Moves\MoveResource;
+use Vanadi\Account\Filament\Resources\Moves\MovePages;
 use Vanadi\Account\Filament\Resources\Partners\PartnerResource;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Filament\Resources\Taxes\TaxResource;
@@ -90,7 +90,7 @@ final class AccountModule
             CompanyResource::class,
             PartnerResource::class,
             ProductResource::class,
-            MoveResource::class,
+            MovePages::resource(),
             JournalResource::class,
             TaxResource::class,
             AccountResource::class,

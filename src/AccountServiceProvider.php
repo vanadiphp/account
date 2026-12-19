@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Event;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Vanadi\Account\Commands\InstallChartCommand;
+use Vanadi\Account\Models\Move;
 use Vanadi\Account\Support\ChartTemplateRegistry;
 use Vanadi\Account\Vanadi\AccountModule;
 use Vanadi\Filament\Events\RegisterVanadiModules;
@@ -50,5 +51,22 @@ class AccountServiceProvider extends PackageServiceProvider
                 },
             );
         }
+    }
+
+    public function packageBooted(): void
+    {
+        $service = 'Coolsam\\Chatter\\Services\\ChatterService';
+
+        if (! class_exists($service)) {
+            return;
+        }
+
+        Move::created(function (Move $move) use ($service): void {
+            app($service)->handleCreated($move);
+        });
+
+        Move::updated(function (Move $move) use ($service): void {
+            app($service)->handleUpdated($move);
+        });
     }
 }
