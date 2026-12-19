@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Vanadi\Account\Filament\Resources\Moves;
 
+use Coolsam\AlternativeShell\AlternativeShellPlugin;
+use Coolsam\AlternativeShell\Resources\Pages\HasAlternativeShell;
+use Coolsam\Chatter\ChatterPlugin;
+use Coolsam\Chatter\Resources\Concerns\HasChatter;
+use Coolsam\Chatter\Resources\Pages\HasChatterPanel;
 use Vanadi\Account\Filament\Resources\Moves\Pages\ChatterEditMove;
 use Vanadi\Account\Filament\Resources\Moves\Pages\CreateMove;
 use Vanadi\Account\Filament\Resources\Moves\Pages\EditMove;
@@ -13,7 +18,7 @@ use Vanadi\Account\Filament\Resources\Moves\Pages\ShellEditMove;
 
 /**
  * Picks the move resource and record pages that match the installed UI plugins.
- * Chatter and form-shell stay optional so account can boot without them.
+ * Chatter and alternative-shell stay optional so account can boot without them.
  */
 final class MovePages
 {
@@ -40,7 +45,7 @@ final class MovePages
      */
     public static function createPage(): string
     {
-        return self::usesFormShell() ? ShellCreateMove::class : CreateMove::class;
+        return self::usesAlternativeShell() ? ShellCreateMove::class : CreateMove::class;
     }
 
     /**
@@ -49,23 +54,23 @@ final class MovePages
     public static function editPage(): string
     {
         return match (true) {
-            self::usesChatter() && self::usesFormShell() => ShellChatterEditMove::class,
+            self::usesChatter() && self::usesAlternativeShell() => ShellChatterEditMove::class,
             self::usesChatter() => ChatterEditMove::class,
-            self::usesFormShell() => ShellEditMove::class,
+            self::usesAlternativeShell() => ShellEditMove::class,
             default => EditMove::class,
         };
     }
 
     public static function usesChatter(): bool
     {
-        return class_exists(\Coolsam\Chatter\ChatterPlugin::class)
-            && trait_exists(\Coolsam\Chatter\Resources\Concerns\HasChatter::class)
-            && trait_exists(\Coolsam\Chatter\Resources\Pages\HasChatterPanel::class);
+        return class_exists(ChatterPlugin::class)
+            && trait_exists(HasChatter::class)
+            && trait_exists(HasChatterPanel::class);
     }
 
-    public static function usesFormShell(): bool
+    public static function usesAlternativeShell(): bool
     {
-        return class_exists(\Coolsam\FormShell\FormShellPlugin::class)
-            && trait_exists(\Coolsam\FormShell\Resources\Pages\HasFormShell::class);
+        return class_exists(AlternativeShellPlugin::class)
+            && trait_exists(HasAlternativeShell::class);
     }
 }

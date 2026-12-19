@@ -18,22 +18,32 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 use Vanadi\Account\Filament\Resources\Partners\Pages\CreatePartner;
 use Vanadi\Account\Filament\Resources\Partners\Pages\EditPartner;
 use Vanadi\Account\Filament\Resources\Partners\Pages\ListPartners;
 use Vanadi\Account\Models\Partner;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Account\Support\SchemaColumns;
 
 class PartnerResource extends Resource
 {
     protected static ?string $model = Partner::class;
 
+    protected static bool $suppliers = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 5;
+
+    protected static ?string $navigationLabel = 'Customers';
+
+    protected static ?string $modelLabel = 'customer';
+
+    protected static ?string $pluralModelLabel = 'customers';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -44,14 +54,15 @@ class PartnerResource extends Resource
                 TextInput::make('name')->required()->maxLength(255),
                 TextInput::make('email')->email()->maxLength(255),
                 TextInput::make('vat')->label('VAT')->maxLength(64),
-                Toggle::make('is_customer')->default(true),
-                Toggle::make('is_supplier')->default(false),
+                Toggle::make('is_customer')->default(! static::$suppliers),
+                Toggle::make('is_supplier')->default(static::$suppliers),
             ])->columns(2),
             Section::make('Kenya fiscal')
                 ->visible(fn (): bool => SchemaColumns::has(Partner::class, 'kra_pin'))
                 ->schema([
                     TextInput::make('kra_pin')->label('KRA PIN')->maxLength(20),
-                    TextInput::make('etims_branch_id')->label('Branch')->maxLength(8),
+                    TextInput::make('etims_branch_id')->label('Branch')->maxLength(8)
+                        ->visible(fn (): bool => EtimsUi::enabled()),
                 ])->columns(2),
         ]);
     }
@@ -79,6 +90,15 @@ class PartnerResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        return static::$suppliers
+            ? $query->where('is_supplier', true)
+            : $query->where('is_customer', true);
     }
 
     public static function getPages(): array

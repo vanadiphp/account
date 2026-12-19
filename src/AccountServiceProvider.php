@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\Event;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Vanadi\Account\Commands\InstallChartCommand;
+use Vanadi\Account\Commands\SeedWorldCommand;
 use Vanadi\Account\Models\Move;
+use Vanadi\Account\Services\WorldCatalogSeeder;
 use Vanadi\Account\Support\ChartTemplateRegistry;
 use Vanadi\Account\Vanadi\AccountModule;
 use Vanadi\Filament\Events\RegisterVanadiModules;
@@ -23,6 +25,7 @@ class AccountServiceProvider extends PackageServiceProvider
             ->hasViews()
             ->hasCommands([
                 InstallChartCommand::class,
+                SeedWorldCommand::class,
             ])
             ->discoversMigrations()
             ->runsMigrations();
@@ -55,6 +58,10 @@ class AccountServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
+        if ((bool) config('vanadi-account.world.seed_on_boot', true)) {
+            $this->app->make(WorldCatalogSeeder::class)->seedIfEmpty();
+        }
+
         $service = 'Coolsam\\Chatter\\Services\\ChatterService';
 
         if (! class_exists($service)) {

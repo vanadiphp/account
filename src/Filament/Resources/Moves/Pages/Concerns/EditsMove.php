@@ -17,6 +17,7 @@ use Vanadi\Account\Models\Move;
 use Vanadi\Account\Services\InvoiceFactory;
 use Vanadi\Account\Services\PostMoveService;
 use Vanadi\Account\Services\RegisterPaymentService;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Account\Support\Money;
 use Vanadi\Etims\Services\FiscalizeMove;
 
@@ -123,6 +124,7 @@ trait EditsMove
                 ->icon('heroicon-o-qr-code')
                 ->visible(fn (Move $record): bool => $record->isPosted()
                     && class_exists(FiscalizeMove::class)
+                    && EtimsUi::enabled($record->company)
                     && in_array($record->move_type->value, ['out_invoice', 'out_refund'], true))
                 ->action(function (Move $record): void {
                     $submission = app(FiscalizeMove::class)->queue($record);

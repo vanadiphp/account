@@ -10,6 +10,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Models\Product;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Etims\Services\ItemSyncService;
 
 class EditProduct extends EditRecord
@@ -22,7 +23,7 @@ class EditProduct extends EditRecord
             Action::make('syncEtimsItem')
                 ->label('Sync to eTIMS')
                 ->icon('heroicon-o-cloud-arrow-up')
-                ->visible(fn (): bool => class_exists(ItemSyncService::class))
+                ->visible(fn (): bool => EtimsUi::enabled() && class_exists(ItemSyncService::class))
                 ->action(function (Product $record): void {
                     $result = app(ItemSyncService::class)->syncProduct($record);
                     $record->refresh();

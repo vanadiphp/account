@@ -35,5 +35,7 @@ abstract class TestCase extends Orchestra
         $app['config']->set('vanadi-account.chart_templates', [
             GenericChartTemplate::class,
         ]);
+        $app['config']->set('vanadi-account.world.seed_on_boot', false);
+        $app['config']->set('vanadi-account.world.data_path', __DIR__.'/Fixtures/world');
     }
 }

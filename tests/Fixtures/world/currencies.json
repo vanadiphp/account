@@ -1,0 +1,5 @@
+[
+    {"code": "KES", "name": "Kenyan Shilling", "numeric_code": "404", "decimal_places": 2},
+    {"code": "USD", "name": "US Dollar", "numeric_code": "840", "decimal_places": 2},
+    {"code": "EUR", "name": "Euro", "numeric_code": "978", "decimal_places": 2}
+]

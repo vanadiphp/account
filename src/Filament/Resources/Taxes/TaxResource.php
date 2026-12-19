@@ -25,6 +25,7 @@ use Vanadi\Account\Filament\Resources\Taxes\Pages\CreateTax;
 use Vanadi\Account\Filament\Resources\Taxes\Pages\EditTax;
 use Vanadi\Account\Filament\Resources\Taxes\Pages\ListTaxes;
 use Vanadi\Account\Models\Tax;
+use Vanadi\Account\Support\EtimsUi;
 
 class TaxResource extends Resource
 {
@@ -32,9 +33,9 @@ class TaxResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptPercent;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+    protected static string|UnitEnum|null $navigationGroup = 'Setup';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -52,7 +53,8 @@ class TaxResource extends Resource
                 'purchase' => 'Purchase',
                 'none' => 'None',
             ])->required()->default('sale'),
-            TextInput::make('external_code')->label('eTIMS taxTyCd')->maxLength(8),
+            TextInput::make('external_code')->label('eTIMS taxTyCd')->maxLength(8)
+                ->visible(fn (): bool => EtimsUi::enabled()),
             CompanySelect::account('invoice_account_id', 'invoiceAccount'),
             CompanySelect::account('refund_account_id', 'refundAccount'),
             Toggle::make('price_include')->default(false),
@@ -68,7 +70,8 @@ class TaxResource extends Resource
                 TextColumn::make('company.name'),
                 TextColumn::make('amount')->numeric(decimalPlaces: 2),
                 TextColumn::make('type_tax_use')->badge(),
-                TextColumn::make('external_code')->label('taxTyCd')->badge()->toggleable(),
+                TextColumn::make('external_code')->label('taxTyCd')->badge()->toggleable()
+                    ->visible(fn (): bool => EtimsUi::enabled()),
                 IconColumn::make('active')->boolean(),
             ])
             ->defaultSort('name')

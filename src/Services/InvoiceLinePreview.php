@@ -57,12 +57,14 @@ final class InvoiceLinePreview
         $product = $this->product($line);
         $isPurchase = in_array($type, [MoveType::InInvoice, MoveType::InRefund], true);
         $taxes = $this->taxesFor($line, $product, $isPurchase);
+        $company = $product?->company ?? $this->company($line);
 
         return $this->taxes->compute(
             Money::of($this->amount($line->price_unit)),
             Money::of($this->amount($line->quantity)),
             Money::of($this->amount($line->discount)),
             $taxes,
+            $company?->pricesIncludeTax() ?? false,
         );
     }
 

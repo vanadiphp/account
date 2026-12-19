@@ -6,7 +6,6 @@ namespace Vanadi\Account\Filament\Resources\Moves\Pages;
 
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
-use Filament\Support\Enums\Width;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
@@ -25,11 +24,6 @@ class CreateMove extends CreateRecord
     use BelongsToMoveResource;
 
     protected static string $resource = MoveResource::class;
-
-    public function getMaxContentWidth(): Width|string|null
-    {
-        return Width::Full;
-    }
 
     public function mount(): void
     {

@@ -13,6 +13,9 @@ it('describes the account module for vanadiphp/filament', function (): void {
 
     expect($module->id())->toBe('account')
         ->and($module->label())->toBe('Accounting')
+        ->and($module->description())->toContain('invoicing')
+        ->and($module->icon())->toContain('heroicon')
+        ->and($module->color())->not->toBe('')
         ->and($module->dependsOn())->toBe([])
         ->and($module->panels())->toHaveKey('accounting')
         ->and($module->pluginsFor('accounting'))->toHaveCount(1)

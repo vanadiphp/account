@@ -25,7 +25,9 @@ use Vanadi\Account\Models\Tax;
 use Vanadi\Account\Services\ChartInstaller;
 use Vanadi\Account\Support\ChartTemplateRegistry;
 use Vanadi\Account\Support\CurrentCompany;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Account\Support\WorldCatalog;
 use Vanadi\Etims\Services\CodeListSyncService;
 use Vanadi\Etims\Services\DeviceInitService;
 use Vanadi\Etims\Services\ItemSyncService;
@@ -34,9 +36,9 @@ class SetupAccounting extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+    protected static string|UnitEnum|null $navigationGroup = 'Setup';
 
-    protected static ?int $navigationSort = 99;
+    protected static ?int $navigationSort = 9;
 
     protected static ?string $navigationLabel = 'Setup wizard';
 
@@ -53,9 +55,12 @@ class SetupAccounting extends Page
         $this->form->fill([
             'company_id' => $company?->id,
             'company_name' => $company?->name,
-            'currency' => $company?->currency ?: 'KES',
+            'currency' => $company?->currency ?: WorldCatalog::installationCurrency(),
             'country_code' => $company?->country_code ?: 'KE',
             'template' => $company?->chart_template ?: 'ke',
+            'default_sale_tax_id' => $company?->default_sale_tax_id,
+            'default_purchase_tax_id' => $company?->default_purchase_tax_id,
+            'prices_include_tax' => $company?->pricesIncludeTax() ? 1 : 0,
             'kra_pin' => $company?->kra_pin,
             'etims_branch_id' => $company?->etims_branch_id ?: '00',
             'etims_device_serial' => $company?->etims_device_serial,
@@ -85,8 +90,18 @@ class SetupAccounting extends Page
                                 ->label('New company name')
                                 ->maxLength(255)
                                 ->visible(fn (): bool => CurrentCompany::get() === null && blank($this->data['company_id'] ?? null)),
-                            TextInput::make('currency')->default('KES')->required()->maxLength(3),
-                            TextInput::make('country_code')->default('KE')->required()->maxLength(2),
+                            Select::make('currency')
+                                ->options(fn (): array => WorldCatalog::currencyOptions($this->data['currency'] ?? WorldCatalog::installationCurrency())
+                                    ?: [WorldCatalog::installationCurrency() => WorldCatalog::installationCurrency()])
+                                ->searchable()
+                                ->default(WorldCatalog::installationCurrency())
+                                ->required(),
+                            Select::make('country_code')
+                                ->label('Country')
+                                ->options(fn (): array => WorldCatalog::countryOptions() ?: ['KE' => 'Kenya'])
+                                ->searchable()
+                                ->default('KE')
+                                ->required(),
                         ]),
                     Step::make('Chart of accounts')
                         ->description('Installs journals, taxes, and default accounts.')
@@ -106,11 +121,41 @@ class SetupAccounting extends Page
                                     default => 'Selected chart template journals, taxes, and accounts.',
                                 }),
                         ]),
+                    Step::make('Tax settings')
+                        ->description('Default taxes for products, and whether product prices include tax.')
+                        ->schema([
+                            Select::make('default_sale_tax_id')
+                                ->label('Default sale tax')
+                                ->options(fn (): array => $this->taxOptions('sale'))
+                                ->searchable()
+                                ->helperText('Used for new products and customer invoices. Leave empty to keep the chart default.'),
+                            Select::make('default_purchase_tax_id')
+                                ->label('Default purchase tax')
+                                ->options(fn (): array => $this->taxOptions('purchase'))
+                                ->searchable()
+                                ->helperText('Used for new products and vendor bills. Leave empty to keep the chart default.'),
+                            Select::make('prices_include_tax')
+                                ->label('Product prices')
+                                ->options([
+                                    0 => 'Tax exclusive — tax is added on top of the product price',
+                                    1 => 'Tax inclusive — the product price already includes tax',
+                                ])
+                                ->default(0)
+                                ->required()
+                                ->formatStateUsing(fn (mixed $state): int => $state ? 1 : 0)
+                                ->dehydrateStateUsing(fn (mixed $state): bool => (bool) (int) $state),
+                            Placeholder::make('tax_hint')
+                                ->label('Taxes')
+                                ->content('Chart taxes are created on finish. Leave the defaults empty to keep those chart taxes, then reopen this wizard to change them.'),
+                        ]),
                     Step::make('Kenya fiscal')
-                        ->description('PIN and default OSCU branch (created with the KE chart).')
+                        ->description(fn (): string => EtimsUi::enabled()
+                            ? 'PIN and default OSCU branch (created with the KE chart).'
+                            : 'PIN for Kenya invoices.')
                         ->schema([
                             TextInput::make('kra_pin')->label('KRA PIN')->maxLength(20)->required(),
-                            TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->default('00')->maxLength(8),
+                            TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->default('00')->maxLength(8)
+                                ->visible(fn (): bool => EtimsUi::enabled()),
                             Placeholder::make('vat_summary')
                                 ->label('VAT A–E (KRA)')
                                 ->content('A exempt · B 16% · C zero-rated · D non-VAT · E 8%'),
@@ -148,8 +193,8 @@ class SetupAccounting extends Page
                                 ->label('Prefer auto-fiscalize on post')
                                 ->helperText('Reminder only — set VANADI_ETIMS_AUTO_FISCALIZE=true in the host .env.'),
                         ])
-                        ->visible(fn (): bool => class_exists(DeviceInitService::class)
-                            && SchemaColumns::has(Company::class, 'etims_device_serial')),
+                        ->visible(fn (): bool => EtimsUi::deviceFieldsVisible()
+                            && class_exists(DeviceInitService::class)),
                 ])->submitAction(new HtmlString(Blade::render(<<<'BLADE'
                     <x-filament::button type="submit" size="sm">
                         Finish setup
@@ -171,8 +216,27 @@ class SetupAccounting extends Page
             return;
         }
 
+        $company->forceFill([
+            'currency' => $data['currency'] ?? $company->currency,
+            'country_code' => $data['country_code'] ?? $company->country_code,
+        ])->save();
+
         app(ChartInstaller::class)->install($company, $data['template'] ?? 'generic');
         $company->refresh();
+
+        $taxSettings = [];
+        if (filled($data['default_sale_tax_id'] ?? null)) {
+            $taxSettings['default_sale_tax_id'] = $data['default_sale_tax_id'];
+        }
+        if (filled($data['default_purchase_tax_id'] ?? null)) {
+            $taxSettings['default_purchase_tax_id'] = $data['default_purchase_tax_id'];
+        }
+        if (SchemaColumns::has($company, 'prices_include_tax')) {
+            $taxSettings['prices_include_tax'] = (bool) ($data['prices_include_tax'] ?? false);
+        }
+        if ($taxSettings !== []) {
+            $company->forceFill($taxSettings)->save();
+        }
 
         if (SchemaColumns::has($company, 'kra_pin')) {
             $company->forceFill([
@@ -182,7 +246,7 @@ class SetupAccounting extends Page
             ])->save();
         }
 
-        if (! empty($data['run_device_init']) && class_exists(DeviceInitService::class)) {
+        if (! empty($data['run_device_init']) && EtimsUi::enabled($company) && class_exists(DeviceInitService::class)) {
             try {
                 $result = app(DeviceInitService::class)->initialize(
                     $company->fresh(),
@@ -196,7 +260,7 @@ class SetupAccounting extends Page
             }
         }
 
-        if (! empty($data['sync_classifications']) && class_exists(ItemSyncService::class)) {
+        if (! empty($data['sync_classifications']) && EtimsUi::enabled($company) && class_exists(ItemSyncService::class)) {
             app(ItemSyncService::class)->syncClassifications($company->fresh());
             if (class_exists(CodeListSyncService::class)) {
                 app(CodeListSyncService::class)->sync($company->fresh());
@@ -211,6 +275,30 @@ class SetupAccounting extends Page
             ->body("{$journals} journals · {$taxes} taxes")
             ->success()
             ->send();
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    private function taxOptions(string $type): array
+    {
+        $companyId = CurrentCompany::id();
+
+        if ($companyId === null && filled($this->data['company_id'] ?? null)) {
+            $companyId = (int) $this->data['company_id'];
+        }
+
+        if ($companyId === null) {
+            return [];
+        }
+
+        return Tax::query()
+            ->where('company_id', $companyId)
+            ->where('type_tax_use', $type)
+            ->where('active', true)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
     }
 
     /**
@@ -229,7 +317,7 @@ class SetupAccounting extends Page
         if (! empty($data['company_name'])) {
             $company = Company::query()->create([
                 'name' => $data['company_name'],
-                'currency' => $data['currency'] ?? 'KES',
+                'currency' => $data['currency'] ?? WorldCatalog::installationCurrency(),
                 'country_code' => $data['country_code'] ?? 'KE',
             ]);
 

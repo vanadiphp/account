@@ -42,6 +42,31 @@ class Product extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (Product $product): void {
+            if ($product->company_id === null) {
+                return;
+            }
+
+            $company = Company::query()->find($product->company_id);
+
+            if ($company === null) {
+                return;
+            }
+
+            $attributes = $product->getAttributes();
+
+            if (! array_key_exists('sale_tax_id', $attributes)) {
+                $product->sale_tax_id = $company->default_sale_tax_id;
+            }
+
+            if (! array_key_exists('purchase_tax_id', $attributes)) {
+                $product->purchase_tax_id = $company->default_purchase_tax_id;
+            }
+        });
+    }
+
     protected static function vanadiTableBase(): string
     {
         return 'products';
