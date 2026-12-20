@@ -10,6 +10,7 @@ use Filament\Support\Exceptions\Halt;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Vanadi\Account\Enums\MoveType;
+use Vanadi\Account\Filament\Resources\Moves\MovePages;
 use Vanadi\Account\Filament\Resources\Moves\MoveResource;
 use Vanadi\Account\Filament\Resources\Moves\Pages\Concerns\BelongsToMoveResource;
 use Vanadi\Account\Models\Company;
@@ -29,9 +30,26 @@ class CreateMove extends CreateRecord
     {
         parent::mount();
 
+        $resource = static::getResource();
+        $documentType = method_exists($resource, 'documentType') ? $resource::documentType() : null;
+
+        if ($documentType instanceof MoveType) {
+            $this->data['move_type'] = $documentType->value;
+
+            return;
+        }
+
         $type = request()->query('move_type');
-        if (is_string($type) && MoveType::tryFrom($type)) {
-            $this->data['move_type'] = $type;
+        $moveType = is_string($type) ? MoveType::tryFrom($type) : null;
+
+        if ($moveType instanceof MoveType && $moveType !== MoveType::Entry) {
+            $this->redirect(MovePages::createUrl($moveType), navigate: false);
+
+            return;
+        }
+
+        if ($moveType instanceof MoveType) {
+            $this->data['move_type'] = $moveType->value;
         }
     }
 
@@ -107,6 +125,12 @@ class CreateMove extends CreateRecord
 
     protected function selectedType(): ?MoveType
     {
+        $resource = static::getResource();
+
+        if (method_exists($resource, 'documentType')) {
+            return $resource::documentType();
+        }
+
         $raw = request()->query('move_type') ?? ($this->data['move_type'] ?? null);
 
         return is_string($raw) ? MoveType::tryFrom($raw) : null;

@@ -38,11 +38,7 @@ use Vanadi\Account\Enums\InvoiceStatus;
 use Vanadi\Account\Enums\MoveState;
 use Vanadi\Account\Enums\MoveType;
 use Vanadi\Account\Filament\Forms\CompanySelect;
-use Vanadi\Account\Filament\Resources\Moves\Pages\ListCreditNotes;
-use Vanadi\Account\Filament\Resources\Moves\Pages\ListCustomerInvoices;
 use Vanadi\Account\Filament\Resources\Moves\Pages\ListMoves;
-use Vanadi\Account\Filament\Resources\Moves\Pages\ListVendorBills;
-use Vanadi\Account\Filament\Resources\Moves\Pages\ListVendorRefunds;
 use Vanadi\Account\Filament\Resources\Moves\Pages\PrintMove;
 use Vanadi\Account\Filament\Resources\Moves\RelationManagers\LinesRelationManager;
 use Vanadi\Account\Models\Move;
@@ -66,7 +62,9 @@ class MoveResource extends Resource
 
     protected static ?string $navigationLabel = 'Journal Entries';
 
-    protected static ?string $modelLabel = 'move';
+    protected static ?string $modelLabel = 'journal entry';
+
+    protected static ?string $pluralModelLabel = 'journal entries';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -80,7 +78,7 @@ class MoveResource extends Resource
         $items = parent::getNavigationItems();
 
         foreach ($items as $item) {
-            $item->isActiveWhen(fn (): bool => request()->routeIs(static::getRouteBaseName().'.index'));
+            $item->isActiveWhen(fn (): bool => request()->routeIs(static::getRouteBaseName().'.*'));
         }
 
         return $items;
@@ -330,10 +328,6 @@ class MoveResource extends Resource
 
         return [
             'index' => ListMoves::route('/'),
-            'invoices' => ListCustomerInvoices::route('/invoices'),
-            'credit-notes' => ListCreditNotes::route('/credit-notes'),
-            'bills' => ListVendorBills::route('/bills'),
-            'refunds' => ListVendorRefunds::route('/refunds'),
             'create' => $create::route('/create'),
             'edit' => $edit::route('/{record}/edit'),
             'print' => PrintMove::route('/{record}/print'),
@@ -360,12 +354,10 @@ class MoveResource extends Resource
     {
         $route = (string) request()->route()?->getName();
 
-        return match (true) {
-            str_ends_with($route, '.invoices') => MoveType::OutInvoice,
-            str_ends_with($route, '.credit-notes') => MoveType::OutRefund,
-            str_ends_with($route, '.bills') => MoveType::InInvoice,
-            str_ends_with($route, '.refunds') => MoveType::InRefund,
-            default => MoveType::tryFrom((string) request()->query('move_type')),
-        };
+        if (str_ends_with($route, '.index')) {
+            return MoveType::Entry;
+        }
+
+        return null;
     }
 }

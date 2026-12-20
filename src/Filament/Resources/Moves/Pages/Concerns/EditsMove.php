@@ -23,6 +23,8 @@ use Vanadi\Etims\Services\FiscalizeMove;
 
 trait EditsMove
 {
+    use RedirectsMisplacedMove;
+
     protected function getFormActions(): array
     {
         /** @var Move $record */
@@ -84,7 +86,7 @@ trait EditsMove
             Action::make('print')
                 ->label('Print')
                 ->icon('heroicon-o-printer')
-                ->url(fn (Move $record): string => MovePages::url('print', ['record' => $record]))
+                ->url(fn (Move $record): string => MovePages::recordUrl($record, 'print'))
                 ->openUrlInNewTab(),
             Action::make('preview')
                 ->label('Preview')
@@ -117,7 +119,7 @@ trait EditsMove
                     $refund = app(InvoiceFactory::class)->reverse($record);
                     Notification::make()->title('Draft credit note '.$refund->id)->success()->send();
 
-                    return redirect(MovePages::url('edit', ['record' => $refund]));
+                    return redirect(MovePages::recordUrl($refund));
                 }),
             Action::make('fiscalize')
                 ->label('Fiscalize eTIMS')
@@ -155,6 +157,8 @@ trait EditsMove
     public function mount(int|string $record): void
     {
         parent::mount($record);
+
+        $this->redirectMisplacedMove('edit');
 
         /** @var Move $move */
         $move = $this->getRecord();

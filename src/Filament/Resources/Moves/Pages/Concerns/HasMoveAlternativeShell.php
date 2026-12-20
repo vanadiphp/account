@@ -8,6 +8,7 @@ use Coolsam\AlternativeShell\RecordPager;
 use Coolsam\AlternativeShell\SmartButton;
 use Coolsam\AlternativeShell\StatusBar;
 use Vanadi\Account\Enums\InvoiceStatus;
+use Vanadi\Account\Enums\MoveType;
 use Vanadi\Account\Filament\Resources\Moves\MovePages;
 use Vanadi\Account\Filament\Resources\Payments\PaymentResource;
 use Vanadi\Account\Models\Move;
@@ -26,7 +27,7 @@ trait HasMoveAlternativeShell
 
         /** @var Move $record */
         $record = $this->getRecord();
-        $resource = MovePages::resource();
+        $resource = MovePages::resourceFor($record->move_type);
 
         return RecordPager::locate(
             $record,
@@ -55,9 +56,11 @@ trait HasMoveAlternativeShell
             SmartButton::make('creditNotes')
                 ->label('Credit Notes')
                 ->count($record->creditNotes()->count())
-                ->url(fn (): string => MovePages::url('index', [
-                    'reversed_entry_id' => $record->getKey(),
-                ])),
+                ->url(fn (): string => MovePages::urlFor(
+                    $record->move_type === MoveType::InInvoice ? MoveType::InRefund : MoveType::OutRefund,
+                    'index',
+                    ['reversed_entry_id' => $record->getKey()],
+                )),
         ];
 
         $submissionResource = 'Vanadi\\Etims\\Filament\\Resources\\EtimsSubmissions\\EtimsSubmissionResource';

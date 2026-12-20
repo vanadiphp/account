@@ -96,7 +96,7 @@ final class AccountModule
             PartnerResource::class,
             VendorResource::class,
             ProductResource::class,
-            MovePages::resource(),
+            ...MovePages::resources(),
             PaymentResource::class,
             JournalResource::class,
             TaxResource::class,

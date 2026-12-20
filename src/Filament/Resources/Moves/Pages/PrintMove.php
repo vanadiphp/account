@@ -7,10 +7,19 @@ namespace Vanadi\Account\Filament\Resources\Moves\Pages;
 use Filament\Resources\Pages\ViewRecord;
 use Vanadi\Account\Filament\Resources\Moves\MoveResource;
 use Vanadi\Account\Filament\Resources\Moves\Pages\Concerns\BelongsToMoveResource;
+use Vanadi\Account\Filament\Resources\Moves\Pages\Concerns\RedirectsMisplacedMove;
 
 class PrintMove extends ViewRecord
 {
     use BelongsToMoveResource;
+    use RedirectsMisplacedMove;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $this->redirectMisplacedMove('print');
+    }
 
     protected static string $resource = MoveResource::class;
 

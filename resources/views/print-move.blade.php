@@ -5,7 +5,7 @@
 
     try {
         if (filament()->getCurrentPanel()) {
-            $editUrl = \Vanadi\Account\Filament\Resources\Moves\MovePages::url('edit', ['record' => $record]);
+            $editUrl = \Vanadi\Account\Filament\Resources\Moves\MovePages::recordUrl($record);
         }
     } catch (\Throwable) {
         $editUrl = null;

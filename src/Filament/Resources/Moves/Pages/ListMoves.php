@@ -6,7 +6,6 @@ namespace Vanadi\Account\Filament\Resources\Moves\Pages;
 
 use Coolsam\FilamentGrid\Concerns\HasGridListing;
 use Coolsam\FilamentGrid\Grid;
-use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Support\Htmlable;
@@ -40,8 +39,8 @@ class ListMoves extends ListRecords
         $grid = MoveResource::grid($grid)->editable(false);
         $type = $this->requestedType();
 
-        if ($type instanceof MoveType) {
-            $grid->createUrl(fn (): string => MovePages::url('create', ['move_type' => $type->value]));
+        if ($type instanceof MoveType && $type !== MoveType::Entry) {
+            $grid->createUrl(fn (): string => MovePages::createUrl($type));
         }
 
         $originId = request()->integer('reversed_entry_id');
@@ -51,7 +50,7 @@ class ListMoves extends ListRecords
         }
 
         return $grid->query(function () use ($originId) {
-            return MovePages::resource()::getEloquentQuery()
+            return static::getResource()::getEloquentQuery()
                 ->where('reversed_entry_id', $originId);
         });
     }
@@ -62,36 +61,27 @@ class ListMoves extends ListRecords
             MoveType::OutInvoice => [
                 CreateAction::make()
                     ->label('New invoice')
-                    ->url(MovePages::url('create', ['move_type' => MoveType::OutInvoice->value])),
+                    ->url(MovePages::createUrl(MoveType::OutInvoice)),
             ],
             MoveType::OutRefund => [
                 CreateAction::make()
                     ->label('New credit note')
-                    ->url(MovePages::url('create', ['move_type' => MoveType::OutRefund->value])),
+                    ->url(MovePages::createUrl(MoveType::OutRefund)),
             ],
             MoveType::InInvoice => [
                 CreateAction::make()
                     ->label('New bill')
-                    ->url(MovePages::url('create', ['move_type' => MoveType::InInvoice->value])),
+                    ->url(MovePages::createUrl(MoveType::InInvoice)),
             ],
             MoveType::InRefund => [
                 CreateAction::make()
                     ->label('New refund')
-                    ->url(MovePages::url('create', ['move_type' => MoveType::InRefund->value])),
+                    ->url(MovePages::createUrl(MoveType::InRefund)),
             ],
             default => [
                 CreateAction::make()
-                    ->label('New invoice')
-                    ->url(MovePages::url('create', ['move_type' => MoveType::OutInvoice->value])),
-                Action::make('newVendorBill')
-                    ->label('New vendor bill')
-                    ->icon('heroicon-o-document-plus')
-                    ->url(MovePages::url('create', ['move_type' => MoveType::InInvoice->value])),
-                Action::make('newCreditNote')
-                    ->label('New credit note')
-                    ->icon('heroicon-o-arrow-uturn-left')
-                    ->color('gray')
-                    ->url(MovePages::url('create', ['move_type' => MoveType::OutRefund->value])),
+                    ->label('New journal entry')
+                    ->url(MovePages::createUrl(MoveType::Entry)),
             ],
         };
     }
@@ -102,8 +92,12 @@ class ListMoves extends ListRecords
             return static::$forcedType;
         }
 
-        $type = request()->query('move_type');
+        $resource = static::getResource();
 
-        return is_string($type) ? MoveType::tryFrom($type) : null;
+        if (method_exists($resource, 'documentType')) {
+            return $resource::documentType();
+        }
+
+        return MoveType::Entry;
     }
 }
