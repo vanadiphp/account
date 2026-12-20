@@ -329,6 +329,7 @@ it('renders every invoice theme and the editor status tracker', function (): voi
         ->and($preview)->toContain('Theme Co')
         ->and($print)->toContain('o_report_layout_'.$company->fresh()->documentLayout()->value)
         ->and($print)->toContain('Print / Save PDF')
+        ->and($print)->toContain('TAX INVOICE')
         ->and($picker)->toContain('Light')
         ->and($picker)->toContain('Folder')
         ->and($picker)->toContain('is-active')
@@ -419,4 +420,74 @@ it('covers invoice preview branches used by the line grid', function (): void {
     expect($preview->typeFrom($saved))->toBe(MoveType::OutInvoice)
         ->and($preview->typeFrom($fromData))->toBe(MoveType::InInvoice)
         ->and($preview->typeFrom(null))->toBe(MoveType::OutInvoice);
+});
+
+it('uses Kenya tax invoice titles on customer documents', function (): void {
+    $kenya = presentationCompany();
+    $partner = Partner::query()->create([
+        'company_id' => $kenya->id,
+        'name' => 'Buyer',
+        'is_customer' => true,
+    ]);
+    $product = Product::query()->create([
+        'company_id' => $kenya->id,
+        'name' => 'Widget',
+        'list_price' => '100',
+        'sale_tax_id' => $kenya->default_sale_tax_id,
+        'income_account_id' => $kenya->income_account_id,
+    ]);
+    $invoice = app(InvoiceFactory::class)->draft($kenya, $partner, [
+        ['product' => $product, 'quantity' => 1, 'price_unit' => '100'],
+    ]);
+    $credit = $invoice->replicate();
+    $credit->forceFill([
+        'move_type' => MoveType::OutRefund,
+        'name' => 'RINV/1',
+    ])->save();
+
+    expect(ReportDocument::renderInvoice($invoice->fresh(['company', 'partner', 'lines.product', 'lines.taxes'])))
+        ->toContain('TAX INVOICE')
+        ->and(ReportDocument::renderInvoice($credit->fresh(['company', 'partner', 'lines.product', 'lines.taxes'])))
+        ->toContain('CREDIT NOTE');
+
+    $foreign = Company::query()->create([
+        'name' => 'Foreign Co',
+        'currency' => 'USD',
+        'country_code' => 'US',
+    ]);
+    app(ChartInstaller::class)->install($foreign, 'generic');
+    $foreignPartner = Partner::query()->create([
+        'company_id' => $foreign->id,
+        'name' => 'US Buyer',
+        'is_customer' => true,
+    ]);
+    $foreignProduct = Product::query()->create([
+        'company_id' => $foreign->id,
+        'name' => 'Widget',
+        'list_price' => '100',
+        'sale_tax_id' => $foreign->fresh()->default_sale_tax_id,
+        'income_account_id' => $foreign->fresh()->income_account_id,
+    ]);
+    $foreignInvoice = app(InvoiceFactory::class)->draft($foreign->fresh(), $foreignPartner, [
+        ['product' => $foreignProduct, 'quantity' => 1, 'price_unit' => '100'],
+    ]);
+
+    expect(ReportDocument::renderInvoice($foreignInvoice->fresh(['company', 'partner', 'lines.product', 'lines.taxes'])))
+        ->toContain('Invoice')
+        ->and(ReportDocument::renderInvoice($foreignInvoice->fresh(['company', 'partner', 'lines.product', 'lines.taxes'])))
+        ->not->toContain('TAX INVOICE');
+
+    $bill = $foreignInvoice->replicate();
+    $bill->forceFill(['move_type' => MoveType::InInvoice, 'name' => 'BILL/1'])->save();
+    $refund = $foreignInvoice->replicate();
+    $refund->forceFill(['move_type' => MoveType::InRefund, 'name' => 'REF/1'])->save();
+    $entry = $foreignInvoice->replicate();
+    $entry->forceFill(['move_type' => MoveType::Entry, 'name' => 'MISC/1'])->save();
+
+    expect(ReportDocument::renderInvoice($bill->fresh(['company', 'partner', 'lines.product', 'lines.taxes'])))
+        ->toContain('Vendor bill')
+        ->and(ReportDocument::renderInvoice($refund->fresh(['company', 'partner', 'lines.product', 'lines.taxes'])))
+        ->toContain('Vendor credit note')
+        ->and(ReportDocument::renderInvoice($entry->fresh(['company', 'partner', 'lines.product', 'lines.taxes'])))
+        ->toContain('Journal entry');
 });

@@ -17,11 +17,14 @@ use Vanadi\Account\Models\Move;
 use Vanadi\Account\Services\InvoiceFactory;
 use Vanadi\Account\Services\PostMoveService;
 use Vanadi\Account\Services\RegisterPaymentService;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Account\Support\Money;
 use Vanadi\Etims\Services\FiscalizeMove;
 
 trait EditsMove
 {
+    use RedirectsMisplacedMove;
+
     protected function getFormActions(): array
     {
         /** @var Move $record */
@@ -83,7 +86,7 @@ trait EditsMove
             Action::make('print')
                 ->label('Print')
                 ->icon('heroicon-o-printer')
-                ->url(fn (Move $record): string => MovePages::url('print', ['record' => $record]))
+                ->url(fn (Move $record): string => MovePages::recordUrl($record, 'print'))
                 ->openUrlInNewTab(),
             Action::make('preview')
                 ->label('Preview')
@@ -116,13 +119,14 @@ trait EditsMove
                     $refund = app(InvoiceFactory::class)->reverse($record);
                     Notification::make()->title('Draft credit note '.$refund->id)->success()->send();
 
-                    return redirect(MovePages::url('edit', ['record' => $refund]));
+                    return redirect(MovePages::recordUrl($refund));
                 }),
             Action::make('fiscalize')
                 ->label('Fiscalize eTIMS')
                 ->icon('heroicon-o-qr-code')
                 ->visible(fn (Move $record): bool => $record->isPosted()
                     && class_exists(FiscalizeMove::class)
+                    && EtimsUi::enabled($record->company)
                     && in_array($record->move_type->value, ['out_invoice', 'out_refund'], true))
                 ->action(function (Move $record): void {
                     $submission = app(FiscalizeMove::class)->queue($record);
@@ -153,6 +157,8 @@ trait EditsMove
     public function mount(int|string $record): void
     {
         parent::mount($record);
+
+        $this->redirectMisplacedMove('edit');
 
         /** @var Move $move */
         $move = $this->getRecord();

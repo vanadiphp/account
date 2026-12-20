@@ -91,7 +91,7 @@ final class PostMoveService
             $taxes = $line->taxes;
             if ($taxes->isEmpty()) {
                 $fallbackTaxId = $isCustomer
-                    ? $line->product?->sale_tax_id
+                    ? ($line->product?->sale_tax_id ?: $move->company->default_sale_tax_id)
                     : ($line->product?->purchase_tax_id ?: $move->company->default_purchase_tax_id);
                 if ($fallbackTaxId) {
                     $fallback = Tax::query()->find($fallbackTaxId);
@@ -107,6 +107,7 @@ final class PostMoveService
                 Money::of((string) $line->quantity),
                 Money::of((string) $line->discount),
                 $taxes,
+                $move->company->pricesIncludeTax(),
             );
 
             // Prefer the product's account, then company defaults. Do not call

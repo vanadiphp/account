@@ -23,8 +23,10 @@ use Vanadi\Account\Filament\Forms\CompanySelect;
 use Vanadi\Account\Filament\Resources\Products\Pages\CreateProduct;
 use Vanadi\Account\Filament\Resources\Products\Pages\EditProduct;
 use Vanadi\Account\Filament\Resources\Products\Pages\ListProducts;
+use Vanadi\Account\Filament\Resources\Products\Pages\ListVendorProducts;
 use Vanadi\Account\Models\Product;
-use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Account\Support\CurrentCompany;
+use Vanadi\Account\Support\EtimsUi;
 
 class ProductResource extends Resource
 {
@@ -32,9 +34,9 @@ class ProductResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+    protected static string|UnitEnum|null $navigationGroup = 'Customers';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -53,16 +55,20 @@ class ProductResource extends Resource
             Section::make()->schema([
                 TextInput::make('name')->required()->maxLength(255),
                 TextInput::make('default_code')->label('SKU')->maxLength(64),
-                TextInput::make('list_price')->numeric()->required()->default(0),
-                TextInput::make('standard_price')->numeric()->default(0),
-                CompanySelect::tax('sale_tax_id', 'saleTax'),
-                CompanySelect::tax('purchase_tax_id', 'purchaseTax'),
+                TextInput::make('list_price')->numeric()->required()->default(0)
+                    ->helperText(fn (): string => static::priceHelperText()),
+                TextInput::make('standard_price')->numeric()->default(0)
+                    ->helperText(fn (): string => static::priceHelperText()),
+                CompanySelect::tax('sale_tax_id', 'saleTax')
+                    ->default(fn (): mixed => CurrentCompany::get()?->default_sale_tax_id),
+                CompanySelect::tax('purchase_tax_id', 'purchaseTax')
+                    ->default(fn (): mixed => CurrentCompany::get()?->default_purchase_tax_id),
                 CompanySelect::account('income_account_id', 'incomeAccount'),
                 CompanySelect::account('expense_account_id', 'expenseAccount'),
                 Toggle::make('active')->default(true),
             ])->columns(2),
             Section::make('Kenya / eTIMS item')
-                ->visible(fn (): bool => SchemaColumns::has(Product::class, 'etims_item_cd'))
+                ->visible(fn (): bool => EtimsUi::productFieldsVisible())
                 ->schema([
                     TextInput::make('etims_item_cd')->label('Item code')->maxLength(32),
                     TextInput::make('etims_item_cls_cd')->label('Class code')->maxLength(16),
@@ -86,7 +92,7 @@ class ProductResource extends Resource
                 TextColumn::make('etims_item_cd')
                     ->label('eTIMS item')
                     ->toggleable()
-                    ->visible(fn (): bool => SchemaColumns::has(Product::class, 'etims_item_cd')),
+                    ->visible(fn (): bool => EtimsUi::productFieldsVisible()),
                 IconColumn::make('active')->boolean(),
             ])
             ->defaultSort('name')
@@ -101,10 +107,34 @@ class ProductResource extends Resource
             ]);
     }
 
+    public static function priceHelperText(): string
+    {
+        $company = CurrentCompany::get();
+
+        if ($company?->pricesIncludeTax()) {
+            return 'This price already includes tax.';
+        }
+
+        return 'Tax is added on top of this price.';
+    }
+
+    public static function getNavigationItems(): array
+    {
+        $items = parent::getNavigationItems();
+
+        foreach ($items as $item) {
+            $item->isActiveWhen(fn (): bool => request()->routeIs(static::getRouteBaseName().'.*')
+                && ! request()->routeIs(static::getRouteBaseName().'.vendor'));
+        }
+
+        return $items;
+    }
+
     public static function getPages(): array
     {
         return [
             'index' => ListProducts::route('/'),
+            'vendor' => ListVendorProducts::route('/vendor'),
             'create' => CreateProduct::route('/create'),
             'edit' => EditProduct::route('/{record}/edit'),
         ];

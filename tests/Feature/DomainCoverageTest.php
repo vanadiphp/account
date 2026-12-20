@@ -31,7 +31,9 @@ use Vanadi\Account\Support\Money;
 
 it('registers and boots the Filament account plugin', function (): void {
     $panel = Mockery::mock(Panel::class);
+    $panel->shouldReceive('plugin')->times(3)->andReturnSelf();
     $panel->shouldReceive('navigationGroups')->once()->andReturnSelf();
+    $panel->shouldReceive('navigationItems')->once()->andReturnSelf();
     $panel->shouldReceive('resources')->once()->andReturnSelf();
     $panel->shouldReceive('pages')->once()->andReturnSelf();
     $panel->shouldReceive('widgets')->once()->andReturnSelf();

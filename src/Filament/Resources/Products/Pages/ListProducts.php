@@ -17,7 +17,7 @@ use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Collection;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Models\Product;
-use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Etims\Services\ItemSyncService;
 
 class ListProducts extends ListRecords
@@ -36,7 +36,7 @@ class ListProducts extends ListRecords
             BooleanColumn::make('active')->toggle(),
         ];
 
-        if (SchemaColumns::has(Product::class, 'etims_item_cd')) {
+        if (EtimsUi::productFieldsVisible()) {
             $columns[] = GridTextColumn::make('etims_item_cd')->label('eTIMS item')->searchable()->optional();
             $columns[] = GridTextColumn::make('etims_item_cls_cd')->label('Class')->optional();
             $columns[] = GridTextColumn::make('etims_synced_at')->label('Synced')->optional();
@@ -44,7 +44,7 @@ class ListProducts extends ListRecords
 
         $grid = $grid->columns($columns)->editable()->defaultSort('name');
 
-        if (class_exists(ItemSyncService::class)) {
+        if (EtimsUi::enabled() && class_exists(ItemSyncService::class)) {
             $grid = $grid->bulkActions([
                 BulkAction::make('syncEtims')
                     ->label('Sync to eTIMS')

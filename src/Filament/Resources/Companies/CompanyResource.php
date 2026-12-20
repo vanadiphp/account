@@ -11,6 +11,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -27,7 +28,9 @@ use Vanadi\Account\Filament\Resources\Companies\Pages\CreateCompany;
 use Vanadi\Account\Filament\Resources\Companies\Pages\EditCompany;
 use Vanadi\Account\Filament\Resources\Companies\Pages\ListCompanies;
 use Vanadi\Account\Models\Company;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Account\Support\SchemaColumns;
+use Vanadi\Account\Support\WorldCatalog;
 
 class CompanyResource extends Resource
 {
@@ -38,7 +41,7 @@ class CompanyResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+    protected static string|UnitEnum|null $navigationGroup = 'Setup';
 
     protected static ?int $navigationSort = 1;
 
@@ -51,14 +54,43 @@ class CompanyResource extends Resource
                 TextInput::make('name')->required()->maxLength(255),
                 TextInput::make('slug')->maxLength(255)->unique(ignoreRecord: true)
                     ->helperText('Used in panel URLs when multi-company tenancy is enabled.'),
-                TextInput::make('currency')->required()->default('KES')->maxLength(3),
-                TextInput::make('country_code')->default('KE')->maxLength(2),
+                Select::make('currency')
+                    ->options(fn (?Company $record): array => static::currencyChoices($record?->currency))
+                    ->searchable()
+                    ->required()
+                    ->default(fn (): string => WorldCatalog::installationCurrency()),
+                Select::make('country_code')
+                    ->label('Country')
+                    ->options(fn (): array => static::countryChoices())
+                    ->searchable()
+                    ->default('KE'),
                 TextInput::make('chart_template')->disabled()->dehydrated(false)
                     ->helperText('Use Install chart or the Setup wizard.'),
             ])->columns(2),
+            Section::make('Tax settings')
+                ->description('Default taxes for new products, and whether product prices already include tax.')
+                ->schema([
+                    CompanySelect::tax('default_sale_tax_id', 'defaultSaleTax')
+                        ->label('Default sale tax')
+                        ->helperText('Applied to new products and to customer invoices when the product has no sale tax.'),
+                    CompanySelect::tax('default_purchase_tax_id', 'defaultPurchaseTax')
+                        ->label('Default purchase tax')
+                        ->helperText('Applied to new products and to vendor bills when the product has no purchase tax.'),
+                    Select::make('prices_include_tax')
+                        ->label('Product prices')
+                        ->options([
+                            0 => 'Tax exclusive',
+                            1 => 'Tax inclusive',
+                        ])
+                        ->default(0)
+                        ->required()
+                        ->visible(fn (): bool => SchemaColumns::has(Company::class, 'prices_include_tax'))
+                        ->formatStateUsing(fn (mixed $state): int => $state ? 1 : 0)
+                        ->dehydrateStateUsing(fn (mixed $state): bool => (bool) (int) $state)
+                        ->helperText('Tax exclusive adds tax on top of the product price. Tax inclusive treats the product price as already including tax.')
+                        ->columnSpanFull(),
+                ])->columns(2),
             Section::make('Accounting defaults')->schema([
-                CompanySelect::tax('default_sale_tax_id', 'defaultSaleTax')->label('Default sale tax'),
-                CompanySelect::tax('default_purchase_tax_id', 'defaultPurchaseTax')->label('Default purchase tax'),
                 CompanySelect::account('income_account_id', 'incomeAccount')->label('Income account'),
                 CompanySelect::account('expense_account_id', 'expenseAccount')->label('Expense account'),
                 CompanySelect::account('account_receivable_id', 'accountReceivable')->label('Receivable account'),
@@ -75,18 +107,21 @@ class CompanyResource extends Resource
                             : $record->documentLayout()->label().' · '.$record->documentSettings()->primaryColor),
                 ]),
             Section::make('Kenya fiscal')
-                ->description('Taxpayer identity and default OSCU branch. Prefer eTIMS → Company settings while working in the accounting panel.')
+                ->description(fn (): string => EtimsUi::enabled()
+                    ? 'Taxpayer identity and default OSCU branch. Prefer eTIMS → Company settings while working in the accounting panel.'
+                    : 'Taxpayer identity for Kenya invoices.')
                 ->visible(fn (): bool => SchemaColumns::has(Company::class, 'kra_pin'))
                 ->schema([
                     TextInput::make('kra_pin')
                         ->label('KRA PIN')
                         ->maxLength(20)
                         ->helperText('Required before Sync from KRA. e.g. P000000000X'),
-                    TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->maxLength(8)->default('00'),
+                    TextInput::make('etims_branch_id')->label('Default branch (bhfId)')->maxLength(8)->default('00')
+                        ->visible(fn (): bool => EtimsUi::enabled()),
                 ])->columns(2),
             Section::make('eTIMS device')
                 ->description('Filled by OSCU selectInitOsdcInfo — use Init eTIMS device or eTIMS → Company settings. Do not paste production CMC keys into git.')
-                ->visible(fn (): bool => SchemaColumns::has(Company::class, 'etims_device_serial'))
+                ->visible(fn (): bool => EtimsUi::deviceFieldsVisible())
                 ->schema([
                     TextInput::make('etims_device_serial')->label('Device serial')->maxLength(255),
                     TextInput::make('etims_sdc_id')->label('SDC ID')->maxLength(255)->disabled()->dehydrated(false),
@@ -155,5 +190,31 @@ class CompanyResource extends Resource
             'create' => CreateCompany::route('/create'),
             'edit' => EditCompany::route('/{record}/edit'),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function currencyChoices(?string $include = null): array
+    {
+        $options = WorldCatalog::currencyOptions($include);
+
+        if ($options !== []) {
+            return $options;
+        }
+
+        $code = strtoupper((string) ($include ?: WorldCatalog::installationCurrency()));
+
+        return [$code => $code];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function countryChoices(): array
+    {
+        $options = WorldCatalog::countryOptions();
+
+        return $options !== [] ? $options : ['KE' => 'Kenya'];
     }
 }

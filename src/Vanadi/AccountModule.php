@@ -6,12 +6,17 @@ namespace Vanadi\Account\Vanadi;
 
 use Vanadi\Account\AccountPlugin;
 use Vanadi\Account\Filament\Resources\Accounts\AccountResource;
+use Vanadi\Account\Filament\Resources\Cities\CityResource;
 use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
+use Vanadi\Account\Filament\Resources\Countries\CountryResource;
+use Vanadi\Account\Filament\Resources\Currencies\CurrencyResource;
 use Vanadi\Account\Filament\Resources\Journals\JournalResource;
 use Vanadi\Account\Filament\Resources\Moves\MovePages;
 use Vanadi\Account\Filament\Resources\Partners\PartnerResource;
+use Vanadi\Account\Filament\Resources\Payments\PaymentResource;
 use Vanadi\Account\Filament\Resources\Products\ProductResource;
 use Vanadi\Account\Filament\Resources\Taxes\TaxResource;
+use Vanadi\Account\Filament\Resources\Vendors\VendorResource;
 
 /**
  * Registered with vanadiphp/filament via RegisterVanadiModules when that package is installed.
@@ -89,11 +94,16 @@ final class AccountModule
         return [
             CompanyResource::class,
             PartnerResource::class,
+            VendorResource::class,
             ProductResource::class,
-            MovePages::resource(),
+            ...MovePages::resources(),
+            PaymentResource::class,
             JournalResource::class,
             TaxResource::class,
             AccountResource::class,
+            CurrencyResource::class,
+            CountryResource::class,
+            CityResource::class,
         ];
     }
 }

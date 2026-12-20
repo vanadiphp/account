@@ -1,0 +1,7 @@
+184745	Nairobi	Nairobi	KE	-1.28333	36.81667	4397073	Africa/Nairobi
+5128581	New York City	New York City	US	40.71427	-74.00597	8804190	America/New_York
+1	Nowhere	Nowhere	ZZ	0	0	1	UTC
+short	line
+	MissingId	Missing	KE	0	0	1	UTC
+2	NoCountry	NoCountry		0	0	1	UTC
+3	NoZone	NoZone	KE	0	0	1	

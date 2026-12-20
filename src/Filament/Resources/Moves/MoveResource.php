@@ -32,6 +32,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 use Vanadi\Account\Enums\InvoiceStatus;
 use Vanadi\Account\Enums\MoveState;
@@ -44,8 +45,8 @@ use Vanadi\Account\Models\Move;
 use Vanadi\Account\Models\MoveLine;
 use Vanadi\Account\Services\InvoiceLinePreview;
 use Vanadi\Account\Support\CurrentCompany;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Account\Support\Money;
-use Vanadi\Account\Support\SchemaColumns;
 
 class MoveResource extends Resource
 {
@@ -57,17 +58,42 @@ class MoveResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Accounting';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 1;
 
-    protected static ?string $navigationLabel = 'Invoices & moves';
+    protected static ?string $navigationLabel = 'Journal Entries';
 
-    protected static ?string $modelLabel = 'move';
+    protected static ?string $modelLabel = 'journal entry';
+
+    protected static ?string $pluralModelLabel = 'journal entries';
 
     protected static ?string $recordTitleAttribute = 'name';
 
     public static function isLocked(?Move $record): bool
     {
         return $record instanceof Move && $record->exists && ! $record->isDraft();
+    }
+
+    public static function getNavigationItems(): array
+    {
+        $items = parent::getNavigationItems();
+
+        foreach ($items as $item) {
+            $item->isActiveWhen(fn (): bool => request()->routeIs(static::getRouteBaseName().'.*'));
+        }
+
+        return $items;
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $type = static::listingMoveType();
+
+        if ($type instanceof MoveType) {
+            $query->where('move_type', $type);
+        }
+
+        return $query;
     }
 
     public static function grid(Grid $grid): Grid
@@ -90,7 +116,8 @@ class MoveResource extends Resource
                 BelongsToColumn::make('partner')->searchable()->sortable(),
                 MoneyColumn::make('amount_total')->currency(static::moneyCurrency())->sortable(),
                 MoneyColumn::make('amount_residual')->currency(static::moneyCurrency())->sortable()->optional(),
-                GridTextColumn::make('etims_state')->label('eTIMS')->optional(),
+                GridTextColumn::make('etims_state')->label('eTIMS')->optional()
+                    ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                 DateColumn::make('invoice_date')->sortable(),
             ])
             ->defaultSort('id', 'desc');
@@ -193,24 +220,24 @@ class MoveResource extends Resource
                         TextInput::make('state')->disabled()->dehydrated(false),
                         DatePicker::make('posted_at')->disabled()->dehydrated(false),
                         TextInput::make('etims_state')->disabled()->dehydrated(false)
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_invc_no')->label('Invc #')->disabled()->dehydrated(false)
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_org_invc_no')->label('Original invc #')->disabled()->dehydrated(false)
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_refund_reason')->label('Refund reason')->maxLength(8)
                             ->disabled(fn (?Move $record): bool => static::isLocked($record))
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_cu_invoice_no')->label('CU invoice')->disabled()->dehydrated(false)
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_receipt_no')->label('Receipt #')->disabled()->dehydrated(false)
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_signature')->disabled()->dehydrated(false)->columnSpanFull()
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_qr')->label('QR URL')->disabled()->dehydrated(false)->columnSpanFull()
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                         TextInput::make('etims_last_error')->label('Last error')->disabled()->dehydrated(false)->columnSpanFull()
-                            ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                            ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                     ])->columns(2),
                 ]),
             ]),
@@ -268,7 +295,7 @@ class MoveResource extends Resource
                     ->label('eTIMS')
                     ->badge()
                     ->toggleable()
-                    ->visible(fn (): bool => SchemaColumns::has(Move::class, 'etims_state')),
+                    ->visible(fn (): bool => EtimsUi::moveFieldsVisible()),
                 TextColumn::make('invoice_date')->date()->sortable(),
             ])
             ->defaultSort('id', 'desc')
@@ -321,5 +348,16 @@ class MoveResource extends Resource
         $currency = CurrentCompany::get()?->currency;
 
         return filled($currency) ? strtoupper((string) $currency) : 'KES';
+    }
+
+    public static function listingMoveType(): ?MoveType
+    {
+        $route = (string) request()->route()?->getName();
+
+        if (str_ends_with($route, '.index')) {
+            return MoveType::Entry;
+        }
+
+        return null;
     }
 }

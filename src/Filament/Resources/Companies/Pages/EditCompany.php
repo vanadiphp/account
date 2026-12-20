@@ -15,6 +15,7 @@ use Vanadi\Account\Filament\Resources\Companies\CompanyResource;
 use Vanadi\Account\Models\Company;
 use Vanadi\Account\Services\ChartInstaller;
 use Vanadi\Account\Support\ChartTemplateRegistry;
+use Vanadi\Account\Support\EtimsUi;
 use Vanadi\Etims\Filament\Pages\EtimsSettings;
 use Vanadi\Etims\Services\DeviceInitService;
 
@@ -48,7 +49,7 @@ class EditCompany extends EditRecord
             Action::make('initEtimsDevice')
                 ->label('Init eTIMS device')
                 ->icon('heroicon-o-cpu-chip')
-                ->visible(fn (): bool => class_exists(DeviceInitService::class))
+                ->visible(fn (): bool => EtimsUi::enabled() && class_exists(DeviceInitService::class))
                 ->form([
                     TextInput::make('device_serial')
                         ->label('Device serial (dvcSrlNo)')
@@ -70,7 +71,7 @@ class EditCompany extends EditRecord
                 ->label('eTIMS settings')
                 ->icon('heroicon-o-qr-code')
                 ->color('gray')
-                ->visible(fn (): bool => class_exists(EtimsSettings::class))
+                ->visible(fn (): bool => EtimsUi::enabled() && class_exists(EtimsSettings::class))
                 ->url(fn (): string => EtimsSettings::getUrl()),
             DeleteAction::make(),
         ];

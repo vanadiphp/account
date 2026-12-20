@@ -28,8 +28,8 @@
             Draft. Add products in the grid — the total under the lines updates as each line is finished.
         @else
             {{ $move->documentStatus()->label() }}
-            · {{ number_format((float) $move->amount_total, 2) }} {{ $move->currency }}
-            · residual {{ number_format((float) $move->amount_residual, 2) }}
+            · {{ \Vanadi\Account\Support\CurrencyFormat::format((string) $move->amount_total, $move->currency) }}
+            · residual {{ \Vanadi\Account\Support\CurrencyFormat::format((string) $move->amount_residual, $move->currency) }}
         @endif
     </p>
     @if ($move && ! $move->isDraft())

@@ -11,7 +11,9 @@ use Vanadi\Account\Models\Move;
 use Vanadi\Account\Models\MoveLine;
 use Vanadi\Account\Models\Tax;
 use Vanadi\Account\Services\InvoiceLinePreview;
+use Vanadi\Account\Support\CurrencyFormat;
 use Vanadi\Account\Support\DocumentLayoutSettings;
+use Vanadi\Account\Support\EtimsUi;
 
 /**
  * External reports share one company layout (header, footer, colors, font),
@@ -101,7 +103,9 @@ final class ReportDocument
             $info[] = ['label' => 'Due Date', 'value' => $move->invoice_date_due->format('d/m/Y')];
         }
 
-        $after = self::optionalView('vanadi-etims::receipt', ['move' => $move]);
+        $after = EtimsUi::enabled($move->company)
+            ? self::optionalView('vanadi-etims::receipt', ['move' => $move])
+            : '';
 
         return self::render($settings, [
             'title' => self::documentTitle($move),
@@ -164,9 +168,12 @@ final class ReportDocument
 
     private static function documentTitle(Move $move): string
     {
+        $kenya = strtoupper((string) ($move->company?->country_code ?? '')) === 'KE'
+            || filled($move->company?->kra_pin);
+
         $kind = match ($move->move_type) {
-            MoveType::OutInvoice => 'Invoice',
-            MoveType::OutRefund => 'Credit note',
+            MoveType::OutInvoice => $kenya ? 'TAX INVOICE' : 'Invoice',
+            MoveType::OutRefund => $kenya ? 'CREDIT NOTE' : 'Credit note',
             MoveType::InInvoice => 'Vendor bill',
             MoveType::InRefund => 'Vendor credit note',
             default => 'Journal entry',
@@ -223,8 +230,6 @@ final class ReportDocument
 
     private static function money(string $amount, string $currency): string
     {
-        $formatted = number_format((float) $amount, 2);
-
-        return trim($currency) === '' ? $formatted : $formatted.' '.$currency;
+        return CurrencyFormat::format($amount, $currency);
     }
 }

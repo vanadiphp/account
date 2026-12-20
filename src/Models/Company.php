@@ -28,6 +28,7 @@ class Company extends Model implements HasName
         'chart_template',
         'default_sale_tax_id',
         'default_purchase_tax_id',
+        'prices_include_tax',
         'account_receivable_id',
         'account_payable_id',
         'income_account_id',
@@ -50,6 +51,13 @@ class Company extends Model implements HasName
         'etims_sdc_id',
         'etims_cmc_key',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'prices_include_tax' => 'boolean',
+        ];
+    }
 
     protected static function booted(): void
     {
@@ -152,6 +160,18 @@ class Company extends Model implements HasName
     public function defaultPurchaseTax(): BelongsTo
     {
         return $this->belongsTo(Tax::class, 'default_purchase_tax_id');
+    }
+
+    /**
+     * Whether product list and cost prices already include tax.
+     */
+    public function pricesIncludeTax(): bool
+    {
+        if (! SchemaColumns::has($this, 'prices_include_tax')) {
+            return false;
+        }
+
+        return (bool) $this->prices_include_tax;
     }
 
     /**

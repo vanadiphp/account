@@ -14,7 +14,7 @@ final class TaxCalculator
      * @param  iterable<Tax>  $taxes
      * @return array{untaxed: string, tax: string, total: string, taxes: list<array{tax: Tax, base: string, amount: string}>}
      */
-    public function compute(string $priceUnit, string $quantity, string $discountPercent, iterable $taxes): array
+    public function compute(string $priceUnit, string $quantity, string $discountPercent, iterable $taxes, ?bool $pricesIncludeTax = null): array
     {
         $gross = Money::mul($priceUnit, $quantity);
         if (Money::compare($discountPercent, '0') > 0) {
@@ -23,11 +23,12 @@ final class TaxCalculator
         }
 
         $taxes = is_array($taxes) ? $taxes : iterator_to_array($taxes);
-        $priceInclude = collect($taxes)->contains(fn (Tax $tax): bool => $tax->price_include);
+        $priceInclude = $pricesIncludeTax === true
+            || collect($taxes)->contains(fn (Tax $tax): bool => $tax->price_include);
 
         $untaxed = Money::of($gross);
         if ($priceInclude && $taxes !== []) {
-            $untaxed = $this->extractBase($gross, $taxes);
+            $untaxed = $this->extractBase($gross, $taxes, $pricesIncludeTax === true);
         }
 
         $taxRows = [];
@@ -55,12 +56,12 @@ final class TaxCalculator
     }
 
     /** @param  list<Tax>  $taxes */
-    private function extractBase(string $gross, array $taxes): string
+    private function extractBase(string $gross, array $taxes, bool $companyPricesIncludeTax): string
     {
         // Single-pass for percent taxes that are price-included: base = gross / (1 + rate/100)
         $factor = '1';
         foreach ($taxes as $tax) {
-            if ($tax->amount_type === TaxAmountType::Percent && $tax->price_include) {
+            if ($tax->amount_type === TaxAmountType::Percent && ($companyPricesIncludeTax || $tax->price_include)) {
                 $factor = Money::add($factor, Money::div(Money::of((string) $tax->amount), '100'));
             }
         }
