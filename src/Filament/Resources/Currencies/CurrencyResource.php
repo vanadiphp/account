@@ -6,6 +6,7 @@ namespace Vanadi\Account\Filament\Resources\Currencies;
 
 use BackedEnum;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -41,6 +42,20 @@ class CurrencyResource extends Resource
         return $schema->components([
             TextInput::make('code')->disabled(),
             TextInput::make('name')->disabled(),
+            TextInput::make('symbol')->required()->maxLength(16),
+            Select::make('symbol_position')
+                ->label('Symbol position')
+                ->options([
+                    'before' => 'Before amount',
+                    'after' => 'After amount',
+                ])
+                ->required(),
+            TextInput::make('decimal_places')
+                ->label('Decimal places')
+                ->numeric()
+                ->minValue(0)
+                ->maxValue(4)
+                ->required(),
             Toggle::make('active')
                 ->helperText('Only active currencies can be chosen on companies and documents.'),
         ]);
@@ -52,6 +67,8 @@ class CurrencyResource extends Resource
             ->columns([
                 TextColumn::make('code')->badge()->searchable()->sortable(),
                 TextColumn::make('name')->searchable()->sortable()->weight('medium'),
+                TextColumn::make('symbol')->searchable(),
+                TextColumn::make('symbol_position')->label('Symbol position')->badge(),
                 TextColumn::make('decimal_places')->label('Decimals')->toggleable(),
                 IconColumn::make('active')->boolean()->sortable(),
             ])

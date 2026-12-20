@@ -30,6 +30,8 @@ return new class extends Migration
                 $table->string('code', 3)->unique();
                 $table->string('name');
                 $table->string('numeric_code', 3)->nullable();
+                $table->string('symbol', 16)->nullable();
+                $table->string('symbol_position', 6)->default('before');
                 $table->unsignedTinyInteger('decimal_places')->default(2);
                 $table->boolean('active')->default(false);
                 $table->timestamps();

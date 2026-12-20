@@ -20,7 +20,16 @@ class WorldCatalogSeeder
             return;
         }
 
-        if (Country::query()->exists() && Currency::query()->exists() && City::query()->exists()) {
+        $complete = Country::query()->exists() && Currency::query()->exists() && City::query()->exists();
+
+        if ($complete && ! $this->currenciesNeedFormatting()) {
+            return;
+        }
+
+        if ($complete) {
+            $this->seedCurrencies();
+            $this->activateInstallationCurrencies();
+
             return;
         }
 
@@ -74,10 +83,15 @@ class WorldCatalogSeeder
         $rows = [];
 
         foreach ($this->json('currencies') as $currency) {
+            $code = strtoupper((string) $currency['code']);
+            $position = (string) ($currency['symbol_position'] ?? 'before');
+
             $rows[] = [
-                'code' => strtoupper((string) $currency['code']),
+                'code' => $code,
                 'name' => (string) $currency['name'],
                 'numeric_code' => $currency['numeric_code'] ?? null,
+                'symbol' => filled($currency['symbol'] ?? null) ? (string) $currency['symbol'] : $code,
+                'symbol_position' => in_array($position, ['before', 'after'], true) ? $position : 'before',
                 'decimal_places' => (int) ($currency['decimal_places'] ?? 2),
                 'active' => false,
                 'created_at' => $now,
@@ -86,8 +100,23 @@ class WorldCatalogSeeder
         }
 
         foreach (array_chunk($rows, 200) as $chunk) {
-            Currency::query()->upsert($chunk, ['code'], ['name', 'numeric_code', 'decimal_places', 'updated_at']);
+            Currency::query()->upsert($chunk, ['code'], ['name', 'numeric_code', 'symbol', 'symbol_position', 'decimal_places', 'updated_at']);
         }
+    }
+
+    private function currenciesNeedFormatting(): bool
+    {
+        $table = (new Currency)->getTable();
+
+        if (! Schema::hasColumn($table, 'symbol')) {
+            return false;
+        }
+
+        return Currency::query()
+            ->where(function ($currencies): void {
+                $currencies->whereNull('symbol')->orWhere('symbol', '');
+            })
+            ->exists();
     }
 
     private function seedCities(): void

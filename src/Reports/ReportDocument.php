@@ -11,6 +11,7 @@ use Vanadi\Account\Models\Move;
 use Vanadi\Account\Models\MoveLine;
 use Vanadi\Account\Models\Tax;
 use Vanadi\Account\Services\InvoiceLinePreview;
+use Vanadi\Account\Support\CurrencyFormat;
 use Vanadi\Account\Support\DocumentLayoutSettings;
 use Vanadi\Account\Support\EtimsUi;
 
@@ -229,8 +230,6 @@ final class ReportDocument
 
     private static function money(string $amount, string $currency): string
     {
-        $formatted = number_format((float) $amount, 2);
-
-        return trim($currency) === '' ? $formatted : $formatted.' '.$currency;
+        return CurrencyFormat::format($amount, $currency);
     }
 }

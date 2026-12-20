@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use Vanadi\Account\Models\Move;
+use Vanadi\Account\Support\CurrencyFormat;
 
 class InvoiceMail extends Mailable
 {
@@ -31,9 +32,7 @@ class InvoiceMail extends Mailable
             htmlString: '<p>Please find invoice <strong>'
                 .e($this->move->name ?: '#'.$this->move->id)
                 .'</strong> for '
-                .e(number_format((float) $this->move->amount_total, 2))
-                .' '
-                .e($this->move->currency)
+                .e(CurrencyFormat::format((string) $this->move->amount_total, $this->move->currency))
                 .'.</p><p>Open your Vanadi panel to view or print the document.</p>',
         );
     }

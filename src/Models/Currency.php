@@ -15,6 +15,8 @@ class Currency extends Model
         'code',
         'name',
         'numeric_code',
+        'symbol',
+        'symbol_position',
         'decimal_places',
         'active',
     ];

@@ -41,6 +41,9 @@ it('seeds fixture countries, cities, and currencies with only the installation c
         ->and(City::query()->where('name', 'Nowhere')->exists())->toBeFalse()
         ->and(City::query()->where('name', 'NoZone')->value('timezone'))->toBeNull()
         ->and(Currency::query()->count())->toBe(3)
+        ->and(Currency::query()->where('code', 'KES')->value('symbol'))->toBe('Ksh')
+        ->and(Currency::query()->where('code', 'KES')->value('symbol_position'))->toBe('before')
+        ->and((int) Currency::query()->where('code', 'USD')->value('decimal_places'))->toBe(2)
         ->and(Currency::query()->where('active', true)->pluck('code')->all())->toBe(['KES'])
         ->and(WorldCatalog::countryOptions())->toHaveKeys(['KE', 'US'])
         ->and(WorldCatalog::currencyOptions())->toHaveKey('KES')
@@ -75,6 +78,55 @@ it('skips a second city import and seedIfEmpty after the catalogue is present', 
     $seeder->seedIfEmpty();
 
     expect(City::query()->count())->toBe($cityCount);
+});
+
+it('fills missing currency symbols on an already seeded catalogue', function (): void {
+    $seeder = app(WorldCatalogSeeder::class);
+    $seeder->seed();
+
+    Currency::query()->update(['symbol' => null, 'active' => false]);
+    $cityCount = City::query()->count();
+
+    $seeder->seedIfEmpty();
+
+    expect(City::query()->count())->toBe($cityCount)
+        ->and(Currency::query()->where('code', 'KES')->value('symbol'))->toBe('Ksh')
+        ->and(Currency::query()->where('active', true)->pluck('code')->all())->toBe(['KES']);
+});
+
+it('leaves a complete catalogue alone when the symbol column is absent', function (): void {
+    $seeder = app(WorldCatalogSeeder::class);
+    $seeder->seed();
+
+    Schema::table((new Currency)->getTable(), function ($table): void {
+        $table->dropColumn('symbol');
+    });
+
+    $seeder->seedIfEmpty();
+
+    expect(Currency::query()->count())->toBe(3)
+        ->and(Schema::hasColumn((new Currency)->getTable(), 'symbol'))->toBeFalse();
+});
+
+it('defaults a missing currency symbol and an unknown symbol position', function (): void {
+    $directory = sys_get_temp_dir().'/vanadi-world-currency-'.uniqid();
+    mkdir($directory);
+    copy(__DIR__.'/../Fixtures/world/countries.json', $directory.'/countries.json');
+    copy(__DIR__.'/../Fixtures/world/cities.tsv', $directory.'/cities.tsv');
+    file_put_contents($directory.'/currencies.json', json_encode([
+        ['code' => 'kes', 'name' => 'Kenyan Shilling', 'decimal_places' => 2],
+        ['code' => 'SEK', 'name' => 'Swedish Krona', 'symbol' => 'kr', 'symbol_position' => 'sideways', 'decimal_places' => 2],
+    ]));
+    config(['vanadi-account.world.data_path' => $directory]);
+
+    app(WorldCatalogSeeder::class)->seed();
+
+    expect(Currency::query()->where('code', 'KES')->value('symbol'))->toBe('KES')
+        ->and(Currency::query()->where('code', 'SEK')->value('symbol'))->toBe('kr')
+        ->and(Currency::query()->where('code', 'SEK')->value('symbol_position'))->toBe('before');
+
+    array_map('unlink', glob($directory.'/*') ?: []);
+    rmdir($directory);
 });
 
 it('seeds on boot when the catalogue is empty', function (): void {
